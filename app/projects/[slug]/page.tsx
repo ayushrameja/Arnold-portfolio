@@ -6,6 +6,7 @@ import { CASE_STUDIES, getCaseStudy } from "@/content/caseStudies";
 import { CaseChart } from "@/components/charts/Charts";
 import { Chapter, Reveal, TideText } from "@/components/story";
 import Footer from "@/components/Footer";
+import RollText from "@/components/RollText";
 import { BASE_URL } from "@/constants/links";
 
 export const dynamicParams = false;
@@ -138,9 +139,16 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
         <section data-sky="night" className="px-[var(--pad)] pb-[14vh] pt-[8vh]">
           <Link href={`/projects/${next.slug}`} className="group mx-auto block max-w-6xl border-t border-line pt-10">
             <p className="eyebrow text-sand/50">Next case · {next.index}</p>
-            <p className="mt-4 font-condensed text-[clamp(2.6rem,7vw,6.5rem)] font-black uppercase leading-[0.9] transition-colors group-hover:text-glow">
-              {next.title} <span aria-hidden className="inline-block transition-transform group-hover:translate-x-3">→</span>
+            <p className="mt-4 font-condensed text-[clamp(2.6rem,7vw,6.5rem)] font-black uppercase leading-[0.9]">
+              <RollText text={next.title} after="text-glow" step={14} />
             </p>
+            {/* the horizon fills in toward the next case, and a sun comes up at the end of it */}
+            <span aria-hidden className="relative mt-6 block h-px w-full bg-white/10">
+              <span className="absolute inset-0 origin-left scale-x-0 bg-gradient-to-r from-transparent via-peach to-glow transition-transform duration-[900ms] ease-[cubic-bezier(.16,1,.3,1)] group-hover:scale-x-100 group-focus-visible:scale-x-100 motion-reduce:transition-none" />
+              <span className="absolute bottom-0 right-0 h-7 w-7 overflow-hidden">
+                <span className="absolute inset-x-0 top-full mx-auto size-4 rounded-full bg-gradient-to-b from-glow to-ember shadow-[0_0_18px_4px_rgba(255,143,126,.55)] transition-transform delay-300 duration-700 ease-[cubic-bezier(.16,1,.3,1)] group-hover:-translate-y-[150%] group-focus-visible:-translate-y-[150%] motion-reduce:transition-none" />
+              </span>
+            </span>
             <p className="mt-3 max-w-xl text-sand/60">{next.tagline}</p>
           </Link>
         </section>

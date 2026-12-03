@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import RollText, { HorizonCue } from "@/components/RollText";
 import { AnimatePresence, motion, useMotionValue, useSpring } from "framer-motion";
 import { CASE_STUDIES } from "@/content/caseStudies";
 import { CaseChart } from "@/components/charts/Charts";
@@ -58,7 +59,10 @@ export default function Work() {
                   </span>
                   <span className="col-start-2 flex items-center gap-4 md:col-start-auto md:flex-col md:items-end md:gap-1">
                     <span className="font-condensed text-3xl font-bold text-sand md:text-4xl">{c.outcome.value}</span>
-                    <span className="eyebrow text-sand/50 transition-colors group-hover:text-peach">Read the case →</span>
+                    <span className="eyebrow flex items-center gap-3 text-sand/50 transition-colors group-hover:text-peach">
+                      <RollText text="Read the case" after="text-glow" />
+                      <HorizonCue />
+                    </span>
                   </span>
                 </Link>
               </li>

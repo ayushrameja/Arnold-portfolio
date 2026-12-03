@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import RollText from "@/components/RollText";
 import {
   motion,
   useMotionValue,
@@ -68,39 +69,6 @@ const SIZE: Record<Size, string> = {
   lg: "px-7 py-4 text-base",
 };
 
-/** Label that rolls up letter by letter to a second copy (hidden from screen readers; the button has the label). */
-function Roll({ text, after }: { text: string; after: string }) {
-  const letters = Array.from(text);
-  const ROLL =
-    "inline-block whitespace-pre transition-transform duration-500 ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:transition-none";
-  return (
-    <span aria-hidden className="relative block overflow-hidden leading-[1.25]">
-      <span className="flex">
-        {letters.map((c, i) => (
-          <span
-            key={i}
-            className={`${ROLL} group-hover:-translate-y-full group-focus-visible:-translate-y-full`}
-            style={{ transitionDelay: `${i * 16}ms` }}
-          >
-            {c}
-          </span>
-        ))}
-      </span>
-      <span className={`absolute inset-0 flex ${after}`}>
-        {letters.map((c, i) => (
-          <span
-            key={i}
-            className={`${ROLL} translate-y-full group-hover:translate-y-0 group-focus-visible:translate-y-0`}
-            style={{ transitionDelay: `${i * 16}ms` }}
-          >
-            {c}
-          </span>
-        ))}
-      </span>
-    </span>
-  );
-}
-
 export default function SkyButton(props: Props) {
   const { children, variant = "sun", size = "md", className = "" } = props;
   const reduce = useReducedMotion();
@@ -153,7 +121,7 @@ export default function SkyButton(props: Props) {
           />
         ))}
       <motion.span className="relative" style={{ x: lx, y: ly }}>
-        <Roll text={children} after={look.after} />
+        <RollText text={children} after={look.after} />
       </motion.span>
     </>
   );
