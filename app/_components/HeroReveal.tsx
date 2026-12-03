@@ -84,13 +84,17 @@ const MIN_LOADING_MS = 2600; // loading screen stays at least this long
 const TILT_S = 2.2; // camera tilt
 const SETTLE_S = 0.5; // the beat after the tilt lands, before the captions start
 const SOUNDTRACK_SRC = "/audio/close-to-me.mp3";
-const NAME_RISE_S = 0.2;
-const DROP_CUE_S = NAME_RISE_S + 0.1; // the drop hits as the letters burst up (after the tilt lands) // after the tilt lands, the name starts kicking up behind him
+const NAME_RISE_S = 0.2; // after the tilt lands, the name starts kicking up behind him
+const DROP_CUE_S = NAME_RISE_S + 0.1; // the drop hits as the letters burst up
 const UI_AT_S = 1.15; // then the captions and buttons fade in
 const SEAM_VH = 14; // sky and beach overlap and blend over this much height
 const START_ALT = 38; // "camera altitude" shown while loading, counts to 0 during the tilt
 
 type Phase = "loading" | "tilt" | "reveal";
+type Entry = "sound" | "silent";
+/** The visitor's "enter with sound / silently" answer. Module scope: it survives moving around the
+ *  site (same page load, so the browser still counts the click) but is asked again after a reload. */
+let entryChoice: Entry | null = null;
 const EASE: [number, number, number, number] = [0.65, 0, 0.35, 1];
 const OUT: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
@@ -499,6 +503,8 @@ export default function HeroReveal() {
   const [portrait, setPortrait] = useState(false);
   const loadStartRef = useRef(0);
   const tiltStartRef = useRef(0);
+  const [entry, setEntry] = useState<Entry | null>(entryChoice);
+  const [loaded, setLoaded] = useState(false);
   const [run] = useState(0); // key for the intro's animated pieces
   const [time, setTime] = useState("");
   const [nameNonce, setNameNonce] = useState(0);
@@ -534,6 +540,7 @@ export default function HeroReveal() {
     let cancelled = false;
     let raf = 0;
     setPhase("loading");
+    setLoaded(false);
     setNameNonce(0);
     progress.set(0);
     alt.set(START_ALT);
@@ -554,7 +561,7 @@ export default function HeroReveal() {
       );
       progress.set(shown);
       if (shown >= 1) {
-        setPhase("tilt");
+        setLoaded(true); // the tilt waits for the visitor to choose how to enter
         return;
       }
       raf = requestAnimationFrame(step);
@@ -565,6 +572,10 @@ export default function HeroReveal() {
       cancelAnimationFrame(raf);
     };
   }, [run, reduce, progress, alt]);
+
+  useEffect(() => {
+    if (phase === "loading" && loaded && entry) setPhase("tilt");
+  }, [phase, loaded, entry]);
 
   useEffect(() => {
     if (phase !== "tilt") return;
@@ -643,8 +654,8 @@ export default function HeroReveal() {
 
   // ── Music: "Close To Me" by ECHOBEATS (Pixabay Content License), looped with no gap.
   // Its drop (lib/soundtrack.ts DROP_S) is lined up with the moment his name kicks up behind him.
-  // Browsers block sound until the visitor interacts, so: try to autoplay, and if that is refused,
-  // start on the first click, tap or key press anywhere (or the moon / header toggle).
+  // Browsers block sound until the visitor clicks, so the loader asks "enter with sound / silently"
+  // (the moon and the header toggle count as "with sound" too) and the tilt waits for the answer.
   const trackRef = useRef<Soundtrack | null>(null);
   const [soundOn, setSoundOn] = useState(false);
   const soundOnRef = useRef(false);
@@ -675,6 +686,17 @@ export default function HeroReveal() {
     void track.play(dropAt());
   }, [dropAt]);
 
+  /** The entry screen: with sound starts the music on this click (the one browsers insist on). */
+  const enter = useCallback(
+    (choice: Entry) => {
+      entryChoice = choice;
+      setEntry(choice);
+      userMutedRef.current = choice === "silent";
+      if (choice === "sound") startSound();
+    },
+    [startSound],
+  );
+
   const toggleSound = useCallback(() => {
     if (soundOnRef.current) {
       userMutedRef.current = true;
@@ -683,39 +705,21 @@ export default function HeroReveal() {
       setSoundOn(false);
       return;
     }
+    if (!entryChoice) {
+      enter("sound");
+      return;
+    }
     userMutedRef.current = false;
     startSound();
-  }, [startSound]);
+  }, [startSound, enter]);
 
   useEffect(() => {
     const track = createSoundtrack(SOUNDTRACK_SRC);
     trackRef.current = track;
     void track.load(); // fetch + decode now, so the first beat is instant
-    const EVENTS = ["pointerdown", "keydown", "touchend"] as const;
-    let armed = true;
-    const disarm = () => {
-      armed = false;
-      EVENTS.forEach((ev) =>
-        window.removeEventListener(ev, onFirstGesture, true),
-      );
-    };
-    function onFirstGesture(e: Event) {
-      if (!armed) return;
-      disarm();
-      // a press on a sound toggle is handled by the toggle itself
-      if ((e.target as Element | null)?.closest?.("[data-sound-toggle]"))
-        return;
-      if (!userMutedRef.current && !soundOnRef.current) startSound();
-    }
-    EVENTS.forEach((ev) => window.addEventListener(ev, onFirstGesture, true));
-    void track.tryAutoplay().then((ok) => {
-      if (ok && armed && !userMutedRef.current) {
-        disarm();
-        startSound();
-      }
-    });
+    // Back on the home page after choosing "with sound": the earlier click still counts, so play
+    if (entryChoice === "sound" && !userMutedRef.current) startSound();
     return () => {
-      disarm();
       track.dispose();
       if (trackRef.current === track) trackRef.current = null;
     };
@@ -1119,6 +1123,63 @@ export default function HeroReveal() {
           </div>
         </header>
 
+        {/* Entry: browsers only allow sound after a click, so the intro asks for one. The tilt waits for
+            the answer (and for the images), so the drop still lands on the name kick. */}
+        <AnimatePresence>
+          {phase === "loading" && !entry && (
+            <motion.div
+              key="entry"
+              role="group"
+              aria-label="How would you like to enter?"
+              className={`absolute z-30 flex flex-col gap-3 ${
+                portrait
+                  ? "inset-x-0 bottom-[18%] items-center px-5"
+                  : "bottom-[clamp(22px,5cqh,52px)] right-[var(--pad)] items-end"
+              }`}
+              initial={{ opacity: 0, y: reduce ? 0 : 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{
+                opacity: 0,
+                y: reduce ? 0 : -8,
+                transition: { duration: 0.35 },
+              }}
+              transition={{ duration: 0.8, delay: reduce ? 0 : 0.5, ease: OUT }}
+            >
+              <p className={`${MONO} text-white/70`} style={SHADOW}>
+                Best with sound · headphones on
+              </p>
+              <div className="flex flex-wrap justify-center gap-2.5">
+                <button
+                  type="button"
+                  data-sound-toggle
+                  autoFocus
+                  onClick={() => enter("sound")}
+                  className={`group inline-flex cursor-pointer items-center gap-2.5 rounded-full bg-gradient-to-r from-[#ffe0d6] via-[#ffb7a6] to-[#ff8f7e] px-5 py-3 text-sm font-medium text-[#05070f] shadow-[0_14px_40px_-12px_rgba(255,140,130,.85)] transition-transform hover:-translate-y-0.5 ${FOCUS}`}
+                >
+                  <span aria-hidden className="flex h-3 items-end gap-[2px]">
+                    {[0, 1, 2, 3].map((i) => (
+                      <span
+                        key={i}
+                        className="akd-eq w-[2px] rounded-full bg-current"
+                        style={{ animationDelay: `${i * 0.12}s` }}
+                      />
+                    ))}
+                  </span>
+                  Enter with sound
+                </button>
+                <button
+                  type="button"
+                  data-sound-toggle
+                  onClick={() => enter("silent")}
+                  className={`inline-flex cursor-pointer items-center rounded-full border border-white/25 bg-white/[0.06] px-5 py-3 text-sm text-white/85 backdrop-blur transition-colors hover:border-white/50 hover:text-white ${FOCUS}`}
+                >
+                  Enter silently
+                </button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         {/* Loading / tilt readout, bottom-left: the spot the name will take */}
         <AnimatePresence>
           {/* on phones it leaves as the tilt starts, so it never crosses his face as he rises into frame */}
@@ -1141,7 +1202,9 @@ export default function HeroReveal() {
                 <span className="text-[#ffb7a6]">Alt </span>
                 <motion.span>{altText}</motion.span>
                 <span className="text-white/45"> · </span>
-                {phase === "loading" ? (
+                {phase === "loading" && loaded && !entry ? (
+                  <>Sky plotted · ready when you are</>
+                ) : phase === "loading" ? (
                   <>
                     Plotting the sky <motion.span>{percent}</motion.span>%
                   </>

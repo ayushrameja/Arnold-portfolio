@@ -6,12 +6,10 @@
  * - `play(dropAt)` starts the track at whatever offset makes DROP_S land at `dropAt`
  *   (a performance.now() timestamp). If it is already playing and off by more than a frame or two,
  *   it crossfades to a correctly-aligned copy, so a late re-cue never jumps audibly.
- * - Browsers block sound until the visitor interacts. `tryAutoplay()` asks anyway (some browsers
- *   allow it for sites you visit often); otherwise the caller starts it on the first interaction.
+ * - Browsers block sound until the visitor clicks, so `play()` must be called from a click handler.
  */
 export type Soundtrack = {
   load: () => Promise<AudioBuffer>;
-  tryAutoplay: () => Promise<boolean>;
   play: (dropAt: number | null) => Promise<void>;
   pause: () => void;
   dispose: () => void;
@@ -90,13 +88,6 @@ export function createSoundtrack(url: string): Soundtrack {
 
   return {
     load,
-
-    async tryAutoplay() {
-      // Without a prior click this usually stays "suspended"; give it a moment to say yes.
-      void ctx.resume();
-      await new Promise((r) => setTimeout(r, 250));
-      return ctx.state === "running";
-    },
 
     async play(dropAt) {
       wanted = true;
