@@ -38,6 +38,7 @@ import {
   type MotionValue,
 } from "framer-motion";
 import Link from "next/link";
+import { useLenis } from "lenis/react";
 import { createSoundtrack, type Soundtrack } from "@/lib/soundtrack";
 
 const IMAGES = {
@@ -83,7 +84,8 @@ const MIN_LOADING_MS = 2600; // loading screen stays at least this long
 const TILT_S = 2.2; // camera tilt
 const SETTLE_S = 0.5; // the beat after the tilt lands, before the captions start
 const SOUNDTRACK_SRC = "/audio/close-to-me.mp3";
-const NAME_RISE_S = 0.2; // after the tilt lands, the name starts kicking up behind him
+const NAME_RISE_S = 0.2;
+const DROP_CUE_S = NAME_RISE_S + 0.1; // the drop hits as the letters burst up (after the tilt lands) // after the tilt lands, the name starts kicking up behind him
 const UI_AT_S = 1.15; // then the captions and buttons fade in
 const SEAM_VH = 14; // sky and beach overlap and blend over this much height
 const START_ALT = 38; // "camera altitude" shown while loading, counts to 0 during the tilt
@@ -495,7 +497,9 @@ export default function HeroReveal() {
   const reduce = useReducedMotion() ?? false;
   const [phase, setPhase] = useState<Phase>("loading");
   const [portrait, setPortrait] = useState(false);
-  const [run, setRun] = useState(0); // bump to replay
+  const loadStartRef = useRef(0);
+  const tiltStartRef = useRef(0);
+  const [run] = useState(0); // key for the intro's animated pieces
   const [time, setTime] = useState("");
   const [nameNonce, setNameNonce] = useState(0);
 
@@ -535,6 +539,7 @@ export default function HeroReveal() {
     alt.set(START_ALT);
     const minMs = reduce ? 350 : MIN_LOADING_MS;
     const start = performance.now();
+    loadStartRef.current = start;
     const srcs = Object.values(IMAGES);
     let done = 0;
     srcs.forEach((s) => preload(s).then(() => (done += 1)));
@@ -563,6 +568,7 @@ export default function HeroReveal() {
 
   useEffect(() => {
     if (phase !== "tilt") return;
+    tiltStartRef.current = performance.now();
     const dur = reduce ? 0.05 : TILT_S;
     const a = animate(alt, 0, { duration: dur, ease: EASE });
     const t = window.setTimeout(() => setPhase("reveal"), dur * 1000);
@@ -571,6 +577,39 @@ export default function HeroReveal() {
       clearTimeout(t);
     };
   }, [phase, reduce, alt]);
+
+  // ── No scrolling until the intro has played: wheel, touch, and keys (space, arrows, page keys) all stay put.
+  const lenis = useLenis();
+  const intro = phase !== "reveal";
+  useEffect(() => {
+    if (!intro) return;
+    const html = document.documentElement;
+    const prev = html.style.overflow;
+    html.style.overflow = "hidden";
+    lenis?.scrollTo(0, { immediate: true, force: true });
+    lenis?.stop();
+    const SCROLL_KEYS = new Set([
+      " ",
+      "PageDown",
+      "PageUp",
+      "ArrowDown",
+      "ArrowUp",
+      "Home",
+      "End",
+    ]);
+    const block = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (el?.closest("input, textarea, select, [contenteditable]")) return;
+      if (e.key === " " && el?.closest("button, a")) return; // space still presses a focused button (the moon)
+      if (SCROLL_KEYS.has(e.key)) e.preventDefault();
+    };
+    window.addEventListener("keydown", block);
+    return () => {
+      html.style.overflow = prev;
+      lenis?.start();
+      window.removeEventListener("keydown", block);
+    };
+  }, [intro, lenis]);
 
   // ── Motion loop: fades in over the still once it can play (the still stays underneath as a fallback)
   const [loopReady, setLoopReady] = useState(false);
@@ -603,22 +642,91 @@ export default function HeroReveal() {
   }, [loopReady, living]);
 
   // ── Music: "Close To Me" by ECHOBEATS (Pixabay Content License), looped with no gap.
-  // Browsers only allow sound after a click, so it starts from a tap on the moon (or the header toggle).
+  // Its drop (lib/soundtrack.ts DROP_S) is lined up with the moment his name kicks up behind him.
+  // Browsers block sound until the visitor interacts, so: try to autoplay, and if that is refused,
+  // start on the first click, tap or key press anywhere (or the moon / header toggle).
   const trackRef = useRef<Soundtrack | null>(null);
   const [soundOn, setSoundOn] = useState(false);
+  const soundOnRef = useRef(false);
+  const userMutedRef = useRef(false);
+  const phaseRef = useRef<Phase>("loading");
+  useEffect(() => {
+    phaseRef.current = phase;
+  }, [phase]);
+
+  /** When the drop should hit (performance.now() time), or null once the intro is over. */
+  const dropAt = useCallback((): number | null => {
+    const now = performance.now();
+    const tiltMs = (reduce ? 0.05 : TILT_S) * 1000;
+    const minMs = reduce ? 350 : MIN_LOADING_MS;
+    const kick = DROP_CUE_S * 1000;
+    if (phaseRef.current === "loading")
+      return Math.max(now, loadStartRef.current + minMs) + tiltMs + kick;
+    if (phaseRef.current === "tilt")
+      return tiltStartRef.current + tiltMs + kick;
+    return null;
+  }, [reduce]);
+
+  const startSound = useCallback(() => {
+    const track = trackRef.current;
+    if (!track) return;
+    soundOnRef.current = true;
+    setSoundOn(true);
+    void track.play(dropAt());
+  }, [dropAt]);
+
   const toggleSound = useCallback(() => {
-    if (soundOn) {
+    if (soundOnRef.current) {
+      userMutedRef.current = true;
+      soundOnRef.current = false;
       trackRef.current?.pause();
       setSoundOn(false);
       return;
     }
-    trackRef.current ??= createSoundtrack(SOUNDTRACK_SRC);
-    void trackRef.current.play();
-    setSoundOn(true);
-  }, [soundOn]);
-  useEffect(() => () => trackRef.current?.dispose(), []);
+    userMutedRef.current = false;
+    startSound();
+  }, [startSound]);
 
-  const replay = useCallback(() => setRun((r) => r + 1), []);
+  useEffect(() => {
+    const track = createSoundtrack(SOUNDTRACK_SRC);
+    trackRef.current = track;
+    void track.load(); // fetch + decode now, so the first beat is instant
+    const EVENTS = ["pointerdown", "keydown", "touchend"] as const;
+    let armed = true;
+    const disarm = () => {
+      armed = false;
+      EVENTS.forEach((ev) =>
+        window.removeEventListener(ev, onFirstGesture, true),
+      );
+    };
+    function onFirstGesture(e: Event) {
+      if (!armed) return;
+      disarm();
+      // a press on a sound toggle is handled by the toggle itself
+      if ((e.target as Element | null)?.closest?.("[data-sound-toggle]"))
+        return;
+      if (!userMutedRef.current && !soundOnRef.current) startSound();
+    }
+    EVENTS.forEach((ev) => window.addEventListener(ev, onFirstGesture, true));
+    void track.tryAutoplay().then((ok) => {
+      if (ok && armed && !userMutedRef.current) {
+        disarm();
+        startSound();
+      }
+    });
+    return () => {
+      disarm();
+      track.dispose();
+      if (trackRef.current === track) trackRef.current = null;
+    };
+  }, [startSound]);
+
+  // The loading screen's length depends on the network, so re-cue the drop the moment the tilt starts
+  useEffect(() => {
+    if (phase === "tilt" && soundOnRef.current)
+      void trackRef.current?.play(dropAt());
+  }, [phase, dropAt]);
+
   const revealed = phase === "reveal";
   const fade = (delay: number, y = 14) => ({
     initial: { opacity: 0, y: reduce ? 0 : y },
@@ -760,6 +868,7 @@ export default function HeroReveal() {
                 {/* The moon is the play button: a tap is the click browsers need before any sound */}
                 <button
                   type="button"
+                  data-sound-toggle
                   onClick={toggleSound}
                   aria-pressed={soundOn}
                   aria-label={
@@ -980,6 +1089,7 @@ export default function HeroReveal() {
             {/* Sound toggle: a small rounded pill with animated bars while playing */}
             <button
               type="button"
+              data-sound-toggle
               onClick={toggleSound}
               aria-pressed={soundOn}
               title={soundOn ? "Turn the music off" : "Turn the music on"}
@@ -1000,23 +1110,6 @@ export default function HeroReveal() {
               Sound {soundOn ? "on" : "off"}
             </button>
 
-            <AnimatePresence>
-              {revealed && (
-                <motion.button
-                  key="replay"
-                  type="button"
-                  onClick={replay}
-                  title="Preview only: play the intro again"
-                  className={`${MONO} cursor-pointer text-white/55 transition-colors hover:text-white ${FOCUS}`}
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0, transition: { duration: 0.3 } }}
-                  transition={{ duration: 0.6, delay: reduce ? 0 : 2 }}
-                >
-                  <span aria-hidden>↻ </span>Replay
-                </motion.button>
-              )}
-            </AnimatePresence>
             <span>
               <span className="max-[420px]:hidden">Vancouver </span>
               <span suppressHydrationWarning className="tabular-nums">
