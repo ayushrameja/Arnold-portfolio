@@ -38,7 +38,9 @@ import {
   type MotionValue,
 } from "framer-motion";
 import Link from "next/link";
+import { createPortal } from "react-dom";
 import { useLenis } from "lenis/react";
+import SkyButton from "@/components/SkyButton";
 import { createSoundtrack, type Soundtrack } from "@/lib/soundtrack";
 
 const IMAGES = {
@@ -497,6 +499,42 @@ function NameBehind({
   );
 }
 
+/** Sound on/off: a small pill with bars that dance while the music plays. */
+function SoundToggle({
+  on,
+  onToggle,
+  className = "border-white/20 bg-white/[0.06]",
+}: {
+  on: boolean;
+  onToggle: () => void;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      data-sound-toggle
+      onClick={onToggle}
+      aria-pressed={on}
+      title={on ? "Turn the music off" : "Turn the music on"}
+      className={`${MONO} inline-flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-white/80 backdrop-blur transition-colors hover:border-white/45 hover:text-white ${FOCUS} ${className}`}
+    >
+      <span aria-hidden className="flex h-3 items-end gap-[2px]">
+        {[0, 1, 2, 3].map((i) => (
+          <span
+            key={i}
+            className={`w-[2px] rounded-full bg-current ${on ? "akd-eq" : ""}`}
+            style={{
+              height: on ? undefined : "3px",
+              animationDelay: `${i * 0.12}s`,
+            }}
+          />
+        ))}
+      </span>
+      Sound {on ? "on" : "off"}
+    </button>
+  );
+}
+
 export default function HeroReveal() {
   const reduce = useReducedMotion() ?? false;
   const [phase, setPhase] = useState<Phase>("loading");
@@ -730,6 +768,15 @@ export default function HeroReveal() {
     if (phase === "tilt" && soundOnRef.current)
       void trackRef.current?.play(dropAt());
   }, [phase, dropAt]);
+
+  // Past the hero, the sound toggle stays pinned top-right (the header scrolls away with the hero)
+  const [pastHero, setPastHero] = useState(false);
+  useEffect(() => {
+    const check = () => setPastHero(window.scrollY > window.innerHeight * 0.85);
+    check();
+    window.addEventListener("scroll", check, { passive: true });
+    return () => window.removeEventListener("scroll", check);
+  }, []);
 
   const revealed = phase === "reveal";
   const fade = (delay: number, y = 14) => ({
@@ -1091,28 +1138,7 @@ export default function HeroReveal() {
             style={SHADOW}
           >
             {/* Sound toggle: a small rounded pill with animated bars while playing */}
-            <button
-              type="button"
-              data-sound-toggle
-              onClick={toggleSound}
-              aria-pressed={soundOn}
-              title={soundOn ? "Turn the music off" : "Turn the music on"}
-              className={`${MONO} inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/20 bg-white/[0.06] px-3 py-1.5 text-white/80 backdrop-blur transition-colors hover:border-white/45 hover:text-white ${FOCUS}`}
-            >
-              <span aria-hidden className="flex h-3 items-end gap-[2px]">
-                {[0, 1, 2, 3].map((i) => (
-                  <span
-                    key={i}
-                    className={`w-[2px] rounded-full bg-current ${soundOn ? "akd-eq" : ""}`}
-                    style={{
-                      height: soundOn ? undefined : "3px",
-                      animationDelay: `${i * 0.12}s`,
-                    }}
-                  />
-                ))}
-              </span>
-              Sound {soundOn ? "on" : "off"}
-            </button>
+            <SoundToggle on={soundOn} onToggle={toggleSound} />
 
             <span>
               <span className="max-[420px]:hidden">Vancouver </span>
@@ -1274,7 +1300,7 @@ export default function HeroReveal() {
               <div
                 className={
                   portrait
-                    ? ""
+                    ? "flex flex-col items-center text-center"
                     : "flex max-w-[min(28rem,32cqw)] flex-col items-end text-right"
                 }
               >
@@ -1305,27 +1331,13 @@ export default function HeroReveal() {
                   actually use.
                 </motion.p>
                 <motion.div
-                  className="mt-5 flex flex-wrap items-center gap-3"
+                  className={`mt-5 flex flex-wrap items-center gap-3 ${portrait ? "justify-center" : ""}`}
                   {...fade(UI_AT_S + 0.45)}
                 >
-                  <a
-                    href="#work"
-                    className={`group inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#ffc2b2] via-[#ff9f93] to-[#f58fb2] px-5 py-2.5 text-sm font-medium text-[#22090f] shadow-[0_10px_30px_-8px_rgba(255,140,130,.7)] transition-[transform,box-shadow] duration-300 hover:-translate-y-0.5 hover:shadow-[0_14px_36px_-8px_rgba(255,140,130,.85)] ${FOCUS}`}
-                  >
-                    Explore my work
-                    <span
-                      aria-hidden
-                      className="transition-transform duration-300 group-hover:translate-x-1"
-                    >
-                      →
-                    </span>
-                  </a>
-                  <Link
-                    href="/resume"
-                    className={`inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/[0.06] px-4 py-2.5 text-sm text-white/90 backdrop-blur transition-colors hover:border-white/50 hover:bg-white/[0.12] ${FOCUS}`}
-                  >
-                    Resume <span aria-hidden>↗</span>
-                  </Link>
+                  <SkyButton href="#work">Explore my work</SkyButton>
+                  <SkyButton href="/resume" variant="moon">
+                    Resume
+                  </SkyButton>
                 </motion.div>
               </div>
             </motion.div>
@@ -1350,6 +1362,27 @@ export default function HeroReveal() {
             </motion.a>
           )}
         </AnimatePresence>
+
+        {/* Pinned sound toggle once the hero has scrolled away */}
+        {pastHero &&
+          createPortal(
+            <AnimatePresence>
+              <motion.div
+                key="pinned-sound"
+                className="fixed right-[var(--pad)] top-[max(14px,env(safe-area-inset-top))] z-50"
+                initial={{ opacity: 0, y: -12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ type: "spring", stiffness: 260, damping: 26 }}
+              >
+                <SoundToggle
+                  on={soundOn}
+                  onToggle={toggleSound}
+                  className="border-white/15 bg-[#0c101e]/60 shadow-[0_12px_40px_-16px_rgba(0,0,0,.8)] backdrop-blur-xl"
+                />
+              </motion.div>
+            </AnimatePresence>,
+            document.body,
+          )}
 
         {/* Bottom edge feathers into the same night colour the next section starts with: no seam, at any point of the intro */}
         <div
