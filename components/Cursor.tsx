@@ -82,11 +82,18 @@ export default function Cursor() {
         ctx.lineWidth = cur.w * (0.55 + 0.45 * alpha);
         ctx.beginPath();
         ctx.moveTo((prev.x + cur.x) / 2, (prev.y + cur.y) / 2);
-        ctx.quadraticCurveTo(cur.x, cur.y, (cur.x + next.x) / 2, (cur.y + next.y) / 2);
+        ctx.quadraticCurveTo(
+          cur.x,
+          cur.y,
+          (cur.x + next.x) / 2,
+          (cur.y + next.y) / 2,
+        );
         ctx.stroke();
       }
       ctx.globalAlpha = 1;
       raf = points.length ? requestAnimationFrame(draw) : 0;
+      // Idle: take the canvas out of compositing, so its blend mode costs nothing while you scroll
+      if (!raf) canvas.style.visibility = "hidden";
     };
 
     const move = (e: PointerEvent) => {
@@ -100,9 +107,17 @@ export default function Cursor() {
         if (dist < MIN_STEP) return;
         const speed = dist / Math.max(1, now - last.t);
         const target = MAX_W - (MAX_W - MIN_W) * Math.min(1, speed / FAST);
-        points.push({ x: e.clientX, y: e.clientY, t: now, w: last.w + (target - last.w) * EASE });
+        points.push({
+          x: e.clientX,
+          y: e.clientY,
+          t: now,
+          w: last.w + (target - last.w) * EASE,
+        });
       }
-      if (!raf) raf = requestAnimationFrame(draw);
+      if (!raf) {
+        canvas.style.visibility = "visible";
+        raf = requestAnimationFrame(draw);
+      }
     };
     const clear = () => {
       points = [];
@@ -125,7 +140,7 @@ export default function Cursor() {
       ref={canvasRef}
       aria-hidden
       tabIndex={-1}
-      className="pointer-events-none fixed inset-0 z-40 h-screen w-screen mix-blend-difference"
+      className="pointer-events-none invisible fixed inset-0 z-40 h-screen w-screen mix-blend-difference"
     />,
     document.body,
   );

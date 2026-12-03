@@ -667,8 +667,27 @@ export default function HeroReveal() {
   const shadowRef = useRef<HTMLDivElement | null>(null);
   // Sync the face shadow to the gull in the video: it crosses the frame between GULL_FROM and GULL_TO seconds.
   const living = portrait ? LIVING.portrait : LIVING.landscape;
+  // Off screen, the hero does no work: the video pauses and the shadow loop stops
+  const heroRef = useRef<HTMLElement | null>(null);
+  const [heroOnScreen, setHeroOnScreen] = useState(true);
   useEffect(() => {
-    if (!loopReady) return;
+    const el = heroRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) =>
+      setHeroOnScreen(e.isIntersecting),
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v || !loopReady) return;
+    if (heroOnScreen) void v.play().catch(() => {});
+    else v.pause();
+  }, [heroOnScreen, loopReady]);
+
+  useEffect(() => {
+    if (!loopReady || !heroOnScreen) return;
     let raf = 0;
     const [GULL_FROM, GULL_TO] = living.gull; // seconds in the loop when its shadow would cross his face
     const step = () => {
@@ -688,7 +707,7 @@ export default function HeroReveal() {
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
-  }, [loopReady, living]);
+  }, [loopReady, living, heroOnScreen]);
 
   // ── Music: "Close To Me" by ECHOBEATS (Pixabay Content License), looped with no gap.
   // Its drop (lib/soundtrack.ts DROP_S) is lined up with the moment his name kicks up behind him.
@@ -817,6 +836,7 @@ export default function HeroReveal() {
   return (
     <div className="relative">
       <section
+        ref={heroRef}
         className="relative h-dvh w-full overflow-hidden bg-[#070b14] text-white"
         style={{
           containerType: "size",
@@ -1393,7 +1413,7 @@ export default function HeroReveal() {
         {/* Fine film grain */}
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-0 z-40 opacity-[0.05] mix-blend-overlay"
+          className="pointer-events-none absolute inset-0 z-40 opacity-[0.035]"
           style={{
             backgroundImage:
               "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>\")",

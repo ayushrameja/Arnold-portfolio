@@ -50,11 +50,6 @@
   --line: rgba(244, 237, 231, 0.12);
   --muted: rgba(244, 237, 231, 0.62);
   --pad: clamp(20px, 5vw, 72px);
-  transition:
-    --sky-top 1.6s ease,
-    --sky-bottom 1.6s ease,
-    --sky-glow 1.6s ease,
-    --sky-stars 1.6s ease;
 }
 
 @layer base {

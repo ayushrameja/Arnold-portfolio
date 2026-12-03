@@ -1,13 +1,7 @@
 "use client";
 
-import { Fragment, useRef, type ReactNode } from "react";
-import {
-  motion,
-  useInView,
-  useReducedMotion,
-  useTransform,
-  type MotionValue,
-} from "framer-motion";
+import { Fragment, useEffect, useRef, type ReactNode } from "react";
+import { motion, useInView, useReducedMotion } from "framer-motion";
 import { useScrollVelocity } from "./SmoothScroll";
 
 const OUT: [number, number, number, number] = [0.16, 1, 0.3, 1];
@@ -15,6 +9,10 @@ const OUT: [number, number, number, number] = [0.16, 1, 0.3, 1];
 /**
  * Tide text: each letter rises out of a waterline when it scrolls into view, then floats on the scroll.
  * Scroll hard and the letters bob like a swell passing under them; stop and the water goes flat.
+ *
+ * Performance: the scroll speed goes into ONE CSS variable (--tide) on the heading, and only while the
+ * heading is on screen. Each letter's bob is a CSS calc() of that variable, so a fast scroll costs one
+ * style write per visible heading per frame instead of two motion values per letter on the page.
  */
 export function TideText({
   text,
@@ -29,6 +27,18 @@ export function TideText({
   const inView = useInView(ref, { once: true, margin: "0px 0px -12% 0px" });
   const reduce = useReducedMotion();
   const v = useScrollVelocity();
+  const onScreen = useInView(ref);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || reduce) return;
+    if (!onScreen) {
+      el.style.setProperty("--tide", "0");
+      return;
+    }
+    const write = (x: number) => el.style.setProperty("--tide", x.toFixed(2));
+    write(v.get());
+    return v.on("change", write);
+  }, [onScreen, reduce, v]);
   const words = text.split(" ");
   let n = 0; // running letter index, so the swell flows across word gaps
 
@@ -54,9 +64,9 @@ export function TideText({
                       delay: delay + i * 0.035,
                     }}
                   >
-                    <Bob v={v} i={i}>
+                    <span className="inline-block" style={bob(i)}>
                       {c}
-                    </Bob>
+                    </span>
                   </motion.span>
                 </span>
               );
@@ -69,26 +79,13 @@ export function TideText({
   );
 }
 
-function Bob({
-  v,
-  i,
-  children,
-}: {
-  v: MotionValue<number>;
-  i: number;
-  children: ReactNode;
-}) {
-  const y = useTransform(v, (x) =>
-    Math.max(-14, Math.min(14, Math.sin(i * 0.9) * x * 0.45)),
-  );
-  const rotate = useTransform(v, (x) =>
-    Math.max(-5, Math.min(5, Math.cos(i * 0.9) * x * 0.12)),
-  );
-  return (
-    <motion.span className="inline-block" style={{ y, rotate }}>
-      {children}
-    </motion.span>
-  );
+/** A letter's bob as a function of --tide (the scroll speed), each letter a little out of phase. */
+function bob(i: number) {
+  const ky = (Math.sin(i * 0.9) * 0.45).toFixed(3);
+  const kr = (Math.cos(i * 0.9) * 0.12).toFixed(3);
+  return {
+    transform: `translateY(clamp(-14px, calc(var(--tide, 0) * ${ky}px), 14px)) rotate(clamp(-5deg, calc(var(--tide, 0) * ${kr}deg), 5deg))`,
+  };
 }
 
 /** Fade up once when scrolled into view. */
