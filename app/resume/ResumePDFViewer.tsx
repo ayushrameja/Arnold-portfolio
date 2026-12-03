@@ -45,17 +45,17 @@ export default function ResumePDFViewer({ url }: ResumePDFViewerProps) {
 
   return (
     <div 
-      className="w-full h-full flex flex-col items-center overflow-y-auto"
-      style={{ backgroundColor: "var(--surface-inset)" }}
+      className="w-full h-full flex flex-col items-center overflow-y-auto overscroll-contain bg-[#0a0d1c]/70 pb-24"
+      data-lenis-prevent
       ref={containerRef}
     >
-      <div className="my-10 shadow-[0_10px_40px_rgba(0,0,0,0.1)] transition-transform duration-500 hover:-translate-y-1">
+      <div className="my-10 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.7)] transition-transform duration-500 hover:-translate-y-1">
         <Document
           file={url}
           onLoadSuccess={onDocumentLoadSuccess}
           className="bg-white rounded overflow-hidden relative"
           loading={
-            <div className="flex w-[800px] h-[1000px] max-w-[90vw] items-center justify-center p-20 text-[var(--text-subtle)] bg-[var(--surface-card)]/50 rounded animate-pulse">
+            <div className="flex w-[800px] h-[1000px] max-w-[90vw] items-center justify-center p-20 text-sand/60 bg-white/5 rounded animate-pulse">
               <span>Loading Resume...</span>
             </div>
           }
