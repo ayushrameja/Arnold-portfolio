@@ -1,9 +1,7 @@
+/** Public contact links. Phone and GitHub are deliberately not listed (Arnold's request). */
 export const LINKS = {
   email: 'arnoldkevindesouza@gmail.com',
   linkedin: 'https://www.linkedin.com/in/arnold-desouza-13a554206/',
-  github: 'https://github.com/arnolddesouza',
-  phone: '+1 (778) 522-9460',
-  phoneHref: 'tel:+17785229460',
 } as const;
 
 export const RESUME = {

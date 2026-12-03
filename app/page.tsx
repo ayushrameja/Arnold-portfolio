@@ -1,47 +1,26 @@
-"use client";
+import HeroReveal from "./_components/HeroReveal";
+import Story from "./_components/home/Story";
+import Marquee from "./_components/home/Marquee";
+import Work from "./_components/home/Work";
+import Career from "./_components/home/Career";
+import Toolkit from "./_components/home/Toolkit";
+import Contact from "./_components/home/Contact";
+import Footer from "@/components/Footer";
 
-import { motion } from "framer-motion";
-import HeroSection from "./_components/HeroSection";
-import ProjectsSection from "./_components/ProjectsSection";
-import ContactSection from "./_components/ContactSection";
-
-/* ── Stagger container for the entire page ── */
-const pageVariants = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: {
-      staggerChildren: 0.18,
-      delayChildren: 0.1,
-    },
-  },
-};
-
-const sectionVariants = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: { duration: 0.5, ease: [0.25, 0.1, 0.25, 1] },
-  },
-};
-
+/** One evening, top to bottom: sunset (hero) → dusk → twilight → blue hour → night → city lights. */
 export default function Home() {
   return (
-    <motion.main
-      className="relative overflow-x-clip overflow-y-clip"
-      variants={pageVariants}
-      initial="hidden"
-      animate="visible"
-    >
-      <motion.div variants={sectionVariants}>
-        <HeroSection />
-      </motion.div>
-      <motion.div variants={sectionVariants}>
-        <ProjectsSection />
-      </motion.div>
-      <motion.div variants={sectionVariants}>
-        <ContactSection />
-      </motion.div>
-    </motion.main>
+    <>
+      <main className="relative">
+        <HeroReveal />
+        <Story />
+        <Marquee />
+        <Work />
+        <Career />
+        <Toolkit />
+        <Contact />
+      </main>
+      <Footer />
+    </>
   );
 }
