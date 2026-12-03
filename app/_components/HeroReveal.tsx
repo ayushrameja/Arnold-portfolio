@@ -38,6 +38,7 @@ import {
   type MotionValue,
 } from "framer-motion";
 import Link from "next/link";
+import { createBassLoop, type BassLoop } from "@/lib/bassLoop";
 
 const IMAGES = {
   sky: "/assets/hero/sky.jpg",
@@ -53,7 +54,6 @@ const MEDIA = {
   loopMobile: "/assets/hero/beach-loop-mobile.mp4",
   cutout: "/assets/hero/arnold-cutout.webp", // hero.jpg with a transparent background (same 2720x1536 frame)
   cutoutMobile: "/assets/hero/arnold-cutout-mobile.webp", // hero-mobile.jpg, same idea (1536x2720 frame)
-  music: "/assets/hero/theme.m4a", // original dubstep cue; browsers only allow it after a click
 };
 // Living photo per framing: which files, when the gull passes (s into the loop) and where its shadow crosses the
 // face (% of the photo: x from -> to, y, and the shadow's radii).
@@ -75,9 +75,6 @@ const LIVING = {
     r: "17% 9%",
   },
 } as const;
-
-const DROP_AT_S = 10; // the cues are cut so the drop is 10 s in; the intro is timed so it hits on the reveal
-const MUSIC_VOLUME = 0.55;
 
 const LANDSCAPE = 2720 / 1536;
 const PORTRAIT = 1536 / 2720;
@@ -502,6 +499,8 @@ export default function HeroReveal() {
   const [nameNonce, setNameNonce] = useState(0);
 
   const progress = useMotionValue(0); // 0..1, loading
+  const loadStartRef = useRef(0); // when loading started (for timing the music's drop)
+  const tiltStartRef = useRef(0);
   const alt = useMotionValue(START_ALT); // degrees above the horizon
 
   const percent = useTransform(progress, (v) =>
@@ -537,6 +536,7 @@ export default function HeroReveal() {
     alt.set(START_ALT);
     const minMs = reduce ? 350 : MIN_LOADING_MS;
     const start = performance.now();
+    loadStartRef.current = start;
     const srcs = Object.values(IMAGES);
     let done = 0;
     srcs.forEach((s) => preload(s).then(() => (done += 1)));
@@ -566,6 +566,7 @@ export default function HeroReveal() {
   useEffect(() => {
     if (phase !== "tilt") return;
     const dur = reduce ? 0.05 : TILT_S;
+    tiltStartRef.current = performance.now();
     const a = animate(alt, 0, { duration: dur, ease: EASE });
     const t = window.setTimeout(() => setPhase("reveal"), dur * 1000);
     return () => {
@@ -604,42 +605,42 @@ export default function HeroReveal() {
     return () => cancelAnimationFrame(raf);
   }, [loopReady, living]);
 
-  // ── Music: off until the visitor turns it on (browser autoplay rules). Timed so the drop lands on the reveal.
-  const audioRef = useRef<HTMLAudioElement | null>(null);
+  // ── Music: an original loop composed in code (lib/bassLoop.ts), so there is nothing to license.
+  // Browsers only allow sound after a click, so it starts from a tap on the moon (or the header toggle),
+  // and the first drop is lined up with the moment his name kicks up.
+  const loopRef = useRef<BassLoop | null>(null);
   const [soundOn, setSoundOn] = useState(false);
-  const [musicAvailable, setMusicAvailable] = useState(false); // hidden until a track is confirmed to exist
-  const introLength = MIN_LOADING_MS / 1000 + TILT_S;
-  useEffect(() => {
-    // show the toggle only when theme.m4a is actually there (no track yet = no button)
-    fetch(MEDIA.music, { method: "HEAD" })
-      .then((r) =>
-        setMusicAvailable(
-          r.ok && (r.headers.get("content-type") ?? "").startsWith("audio"),
-        ),
-      )
-      .catch(() => setMusicAvailable(false));
-  }, []);
-  const startMusic = useCallback((at: number) => {
-    const a = audioRef.current;
-    if (!a) return;
-    a.volume = MUSIC_VOLUME;
-    a.currentTime = Math.max(0, at);
-    a.play().catch(() => setSoundOn(false));
-  }, []);
+  const secondsToNameRise = useCallback(() => {
+    const now = performance.now();
+    const minS = (reduce ? 350 : MIN_LOADING_MS) / 1000;
+    const tiltS = reduce ? 0.05 : TILT_S;
+    if (phase === "loading")
+      return (
+        Math.max(0, minS - (now - loadStartRef.current) / 1000) +
+        tiltS +
+        NAME_RISE_S
+      );
+    if (phase === "tilt")
+      return (
+        Math.max(0, tiltS - (now - tiltStartRef.current) / 1000) + NAME_RISE_S
+      );
+    return 0; // already revealed: a one-bar lead-in, then the drop
+  }, [phase, reduce]);
   const toggleSound = useCallback(() => {
-    const a = audioRef.current;
-    if (!a) return;
     if (soundOn) {
-      a.pause();
+      loopRef.current?.stop();
       setSoundOn(false);
-    } else {
-      setSoundOn(true);
-      // during the intro: line the drop up with the reveal; after it: come in just before the drop
-      startMusic(phase === "reveal" ? DROP_AT_S - 2 : DROP_AT_S - introLength);
+      return;
     }
-  }, [soundOn, phase, introLength, startMusic]);
+    loopRef.current ??= createBassLoop();
+    loopRef.current.start(secondsToNameRise());
+    setSoundOn(true);
+  }, [soundOn, secondsToNameRise]);
+  useEffect(() => () => loopRef.current?.dispose(), []);
   useEffect(() => {
-    if (soundOn && run > 0) startMusic(DROP_AT_S - introLength); // Replay restarts the music in sync
+    // Replay restarts the music in sync with the new intro
+    if (soundOn && run > 0)
+      loopRef.current?.start(MIN_LOADING_MS / 1000 + TILT_S + NAME_RISE_S);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [run]);
 
@@ -778,10 +779,43 @@ export default function HeroReveal() {
                         textTransform: "uppercase",
                       }}
                     >
-                      Moon · ref. point
+                      {soundOn ? "Moon · sound on" : "Tap the moon · sound"}
                     </text>
                   </motion.g>
                 </svg>
+                {/* The moon is the play button: a tap is the click browsers need before any sound */}
+                <button
+                  type="button"
+                  onClick={toggleSound}
+                  aria-pressed={soundOn}
+                  aria-label={
+                    soundOn
+                      ? "Turn the soundtrack off"
+                      : "Tap the moon to play the soundtrack"
+                  }
+                  className={`group absolute aspect-square w-[9%] -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full ${FOCUS}`}
+                  style={{
+                    left: `${(1014 / 2720) * 100}%`,
+                    top: `${(574 / 1536) * 100}%`,
+                  }}
+                >
+                  {/* a slow ripple that invites the tap; it settles once the music is on */}
+                  {!soundOn && (
+                    <span
+                      aria-hidden
+                      className="absolute inset-[12%] rounded-full border border-white/50 akd-ripple"
+                    />
+                  )}
+                  <span
+                    aria-hidden
+                    className="absolute inset-[22%] rounded-full transition-[box-shadow] duration-500 group-hover:shadow-[0_0_60px_18px_rgba(255,224,214,.45)]"
+                    style={
+                      soundOn
+                        ? { boxShadow: "0 0 70px 22px rgba(255,214,200,.5)" }
+                        : undefined
+                    }
+                  />
+                </button>
               </Cover>
             </motion.div>
             <Twinkles />
@@ -970,36 +1004,28 @@ export default function HeroReveal() {
             style={SHADOW}
           >
             {/* Sound toggle: a small rounded pill with animated bars while playing */}
-            {musicAvailable && (
-              <button
-                type="button"
-                onClick={toggleSound}
-                aria-pressed={soundOn}
-                title={soundOn ? "Turn the music off" : "Turn the music on"}
-                className={`${MONO} inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/20 bg-white/[0.06] px-3 py-1.5 text-white/80 backdrop-blur transition-colors hover:border-white/45 hover:text-white ${FOCUS}`}
-              >
-                <span aria-hidden className="flex h-3 items-end gap-[2px]">
-                  {[0, 1, 2, 3].map((i) => (
-                    <span
-                      key={i}
-                      className={`w-[2px] rounded-full bg-current ${soundOn ? "akd-eq" : ""}`}
-                      style={{
-                        height: soundOn ? undefined : "3px",
-                        animationDelay: `${i * 0.12}s`,
-                      }}
-                    />
-                  ))}
-                </span>
-                Sound {soundOn ? "on" : "off"}
-              </button>
-            )}
-            <audio
-              ref={audioRef}
-              src={MEDIA.music}
-              preload="none"
-              onError={() => setMusicAvailable(false)}
-              onEnded={() => setSoundOn(false)}
-            />
+            <button
+              type="button"
+              onClick={toggleSound}
+              aria-pressed={soundOn}
+              title={soundOn ? "Turn the music off" : "Turn the music on"}
+              className={`${MONO} inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/20 bg-white/[0.06] px-3 py-1.5 text-white/80 backdrop-blur transition-colors hover:border-white/45 hover:text-white ${FOCUS}`}
+            >
+              <span aria-hidden className="flex h-3 items-end gap-[2px]">
+                {[0, 1, 2, 3].map((i) => (
+                  <span
+                    key={i}
+                    className={`w-[2px] rounded-full bg-current ${soundOn ? "akd-eq" : ""}`}
+                    style={{
+                      height: soundOn ? undefined : "3px",
+                      animationDelay: `${i * 0.12}s`,
+                    }}
+                  />
+                ))}
+              </span>
+              Sound {soundOn ? "on" : "off"}
+            </button>
+
             <AnimatePresence>
               {revealed && (
                 <motion.button
@@ -1103,7 +1129,9 @@ export default function HeroReveal() {
                         className="flex items-center gap-3"
                         {...fade(UI_AT_S + 0.12 + i * 0.1, 8)}
                       >
-                        <span className="w-[4.5em] whitespace-nowrap text-[#ffb7a6]">{k}</span>
+                        <span className="w-[4.5em] whitespace-nowrap text-[#ffb7a6]">
+                          {k}
+                        </span>
                         <span aria-hidden className="h-px w-8 bg-white/30" />
                         <span>{v}</span>
                       </motion.li>
@@ -1225,6 +1253,19 @@ export default function HeroReveal() {
             50% {
               opacity: 0.95;
               transform: scale(1.15);
+            }
+          }
+          .akd-ripple {
+            animation: akd-ripple 2.4s ease-out infinite;
+          }
+          @keyframes akd-ripple {
+            0% {
+              transform: scale(0.85);
+              opacity: 0.7;
+            }
+            100% {
+              transform: scale(1.9);
+              opacity: 0;
             }
           }
           .akd-eq {
