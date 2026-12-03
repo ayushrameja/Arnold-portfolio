@@ -35,6 +35,16 @@ export default function Footer() {
         © {new Date().getFullYear()} Arnold Kevin Desouza. Hero scenes were made
         with AI (MiniMax) from real photos of Arnold. Project charts are
         recreated with sample data; no company figures appear on this site.
+        Music: &ldquo;Close To Me&rdquo; by{" "}
+        <a
+          href="https://pixabay.com/users/echobeats-46958130/"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline decoration-sand/30 underline-offset-2 hover:text-sand"
+        >
+          ECHOBEATS
+        </a>{" "}
+        (Pixabay Content License).
       </p>
     </footer>
   );

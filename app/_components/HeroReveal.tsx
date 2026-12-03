@@ -38,6 +38,7 @@ import {
   type MotionValue,
 } from "framer-motion";
 import Link from "next/link";
+import { createSoundtrack, type Soundtrack } from "@/lib/soundtrack";
 
 const IMAGES = {
   sky: "/assets/hero/sky.jpg",
@@ -81,6 +82,7 @@ const PORTRAIT = 1536 / 2720;
 const MIN_LOADING_MS = 2600; // loading screen stays at least this long
 const TILT_S = 2.2; // camera tilt
 const SETTLE_S = 0.5; // the beat after the tilt lands, before the captions start
+const SOUNDTRACK_SRC = "/audio/close-to-me.mp3";
 const NAME_RISE_S = 0.2; // after the tilt lands, the name starts kicking up behind him
 const UI_AT_S = 1.15; // then the captions and buttons fade in
 const SEAM_VH = 14; // sky and beach overlap and blend over this much height
@@ -600,6 +602,22 @@ export default function HeroReveal() {
     return () => cancelAnimationFrame(raf);
   }, [loopReady, living]);
 
+  // ── Music: "Close To Me" by ECHOBEATS (Pixabay Content License), looped with no gap.
+  // Browsers only allow sound after a click, so it starts from a tap on the moon (or the header toggle).
+  const trackRef = useRef<Soundtrack | null>(null);
+  const [soundOn, setSoundOn] = useState(false);
+  const toggleSound = useCallback(() => {
+    if (soundOn) {
+      trackRef.current?.pause();
+      setSoundOn(false);
+      return;
+    }
+    trackRef.current ??= createSoundtrack(SOUNDTRACK_SRC);
+    void trackRef.current.play();
+    setSoundOn(true);
+  }, [soundOn]);
+  useEffect(() => () => trackRef.current?.dispose(), []);
+
   const replay = useCallback(() => setRun((r) => r + 1), []);
   const revealed = phase === "reveal";
   const fade = (delay: number, y = 14) => ({
@@ -735,10 +753,43 @@ export default function HeroReveal() {
                         textTransform: "uppercase",
                       }}
                     >
-                      Moon · ref. point
+                      {soundOn ? "Moon · sound on" : "Tap the moon · sound"}
                     </text>
                   </motion.g>
                 </svg>
+                {/* The moon is the play button: a tap is the click browsers need before any sound */}
+                <button
+                  type="button"
+                  onClick={toggleSound}
+                  aria-pressed={soundOn}
+                  aria-label={
+                    soundOn
+                      ? "Turn the soundtrack off"
+                      : "Tap the moon to play the soundtrack"
+                  }
+                  className={`group absolute aspect-square w-[9%] -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full ${FOCUS}`}
+                  style={{
+                    left: `${(1014 / 2720) * 100}%`,
+                    top: `${(574 / 1536) * 100}%`,
+                  }}
+                >
+                  {/* a slow ripple that invites the tap; it settles once the music is on */}
+                  {!soundOn && (
+                    <span
+                      aria-hidden
+                      className="absolute inset-[12%] rounded-full border border-white/50 akd-ripple"
+                    />
+                  )}
+                  <span
+                    aria-hidden
+                    className="absolute inset-[22%] rounded-full transition-[box-shadow] duration-500 group-hover:shadow-[0_0_60px_18px_rgba(255,224,214,.45)]"
+                    style={
+                      soundOn
+                        ? { boxShadow: "0 0 70px 22px rgba(255,214,200,.5)" }
+                        : undefined
+                    }
+                  />
+                </button>
               </Cover>
             </motion.div>
             <Twinkles />
@@ -926,6 +977,29 @@ export default function HeroReveal() {
             className={`${MONO} flex items-center gap-4 pt-1.5 text-white/80`}
             style={SHADOW}
           >
+            {/* Sound toggle: a small rounded pill with animated bars while playing */}
+            <button
+              type="button"
+              onClick={toggleSound}
+              aria-pressed={soundOn}
+              title={soundOn ? "Turn the music off" : "Turn the music on"}
+              className={`${MONO} inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/20 bg-white/[0.06] px-3 py-1.5 text-white/80 backdrop-blur transition-colors hover:border-white/45 hover:text-white ${FOCUS}`}
+            >
+              <span aria-hidden className="flex h-3 items-end gap-[2px]">
+                {[0, 1, 2, 3].map((i) => (
+                  <span
+                    key={i}
+                    className={`w-[2px] rounded-full bg-current ${soundOn ? "akd-eq" : ""}`}
+                    style={{
+                      height: soundOn ? undefined : "3px",
+                      animationDelay: `${i * 0.12}s`,
+                    }}
+                  />
+                ))}
+              </span>
+              Sound {soundOn ? "on" : "off"}
+            </button>
+
             <AnimatePresence>
               {revealed && (
                 <motion.button
@@ -1155,8 +1229,42 @@ export default function HeroReveal() {
               transform: scale(1.15);
             }
           }
+          .akd-ripple {
+            animation: akd-ripple 2.4s ease-out infinite;
+          }
+          @keyframes akd-ripple {
+            0% {
+              transform: scale(0.85);
+              opacity: 0.7;
+            }
+            100% {
+              transform: scale(1.9);
+              opacity: 0;
+            }
+          }
+          .akd-eq {
+            height: 3px;
+            animation: akd-eq 0.9s ease-in-out infinite;
+          }
+          @keyframes akd-eq {
+            0%,
+            100% {
+              height: 3px;
+            }
+            50% {
+              height: 12px;
+            }
+          }
           @media (prefers-reduced-motion: reduce) {
             .akd-twinkle {
+              animation: none;
+              opacity: 0.5;
+            }
+            .akd-eq {
+              animation: none;
+              height: 8px;
+            }
+            .akd-ripple {
               animation: none;
               opacity: 0.5;
             }
