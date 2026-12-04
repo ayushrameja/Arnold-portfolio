@@ -58,41 +58,9 @@ export default function Footer() {
         className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-peach/60 to-transparent"
       />
 
-      <div className="mx-auto max-w-7xl px-[var(--pad)] pt-[12vh]">
-        {/* Sign-off */}
-        <div className="flex flex-col gap-10 md:flex-row md:items-end md:justify-between">
-          <div className="max-w-2xl">
-            <p className="eyebrow flex items-center gap-3 text-peach">
-              <span aria-hidden className="h-px w-8 bg-peach/50" />
-              Fig. 06 · Last light
-            </p>
-            <p className="mt-6 font-serif text-[clamp(2.2rem,5vw,4.2rem)] italic leading-[1.02] text-sand">
-              That&rsquo;s the whole evening.
-              <span className="block text-sand/45">
-                Thanks for staying till the stars came out.
-              </span>
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={toTop}
-            className={`group relative flex size-28 shrink-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-full border border-white/15 text-sand/80 transition-colors hover:border-peach/60 hover:text-glow ${FOCUS}`}
-          >
-            {/* a small sun that climbs back up on hover */}
-            <span
-              aria-hidden
-              className="size-3 rounded-full bg-gradient-to-b from-glow to-ember shadow-[0_0_24px_6px_rgba(255,143,126,.45)] transition-transform duration-500 group-hover:-translate-y-1.5"
-            />
-            <span className="eyebrow leading-tight">
-              Back to
-              <br />
-              sunset
-            </span>
-          </button>
-        </div>
-
+      <div className="mx-auto max-w-7xl px-[var(--pad)] pt-16 md:pt-20">
         {/* Index */}
-        <div className="mt-[9vh] grid grid-cols-2 gap-x-8 gap-y-10 border-t border-line pt-10 md:grid-cols-4">
+        <div className="grid grid-cols-2 gap-x-8 gap-y-10 md:grid-cols-4">
           <nav aria-label="Footer" className="flex flex-col gap-2.5">
             <p className="eyebrow mb-2 text-sand/40">Chapters</p>
             {CHAPTERS.map((c, i) => (
@@ -154,9 +122,21 @@ export default function Footer() {
           </div>
         </div>
 
-        <div className="mt-12 flex flex-wrap items-center justify-between gap-3 font-mono text-[11px] uppercase tracking-[0.18em] text-sand/35">
+        <div className="mt-12 flex flex-wrap items-center justify-between gap-x-6 gap-y-4 border-t border-line pt-6 font-mono text-[11px] uppercase tracking-[0.18em] text-sand/35">
           <span>© {new Date().getFullYear()} Arnold Kevin Desouza</span>
-          <span>Data Engineer + Analyst</span>
+          <span className="hidden md:inline">Data Engineer + Analyst</span>
+          <button
+            type="button"
+            onClick={toTop}
+            className={`group flex cursor-pointer items-center gap-2.5 rounded-full border border-white/15 py-2 pl-3 pr-4 text-sand/75 transition-colors duration-500 hover:border-peach/60 hover:text-glow ${FOCUS}`}
+          >
+            {/* a small sun that climbs back up on hover */}
+            <span
+              aria-hidden
+              className="size-2 rounded-full bg-gradient-to-b from-glow to-ember shadow-[0_0_14px_4px_rgba(255,143,126,.45)] transition-transform duration-500 ease-[cubic-bezier(.16,1,.3,1)] group-hover:-translate-y-1"
+            />
+            Back to sunset
+          </button>
         </div>
       </div>
 
