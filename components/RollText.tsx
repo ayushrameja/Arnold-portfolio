@@ -2,12 +2,32 @@
  * Text that rolls up letter by letter to a second copy when its `group` parent is hovered or focused.
  * Words stay whole (each word rolls in its own window), so long titles still wrap normally.
  * Screen readers get the plain text once.
+ *
+ * `palette`: colour stops spread across the rolled-in letters (first letter = first stop, last = last),
+ * so a title can roll up into a sunset.
  */
+
+function hex(c: string) {
+  const n = parseInt(c.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+/** colour at t (0..1) along the palette */
+function along(palette: string[], t: number) {
+  if (palette.length === 1) return palette[0];
+  const x = Math.min(0.9999, Math.max(0, t)) * (palette.length - 1);
+  const i = Math.floor(x);
+  const f = x - i;
+  const a = hex(palette[i]);
+  const b = hex(palette[i + 1]);
+  return `rgb(${a.map((v, k) => Math.round(v + (b[k] - v) * f)).join(",")})`;
+}
 export default function RollText({
   text,
   to = text,
   after = "",
   step = 16,
+  duration = 500,
+  palette,
 }: {
   text: string;
   /** what it rolls to (defaults to the same words) */
@@ -16,12 +36,15 @@ export default function RollText({
   after?: string;
   /** ms between letters */
   step?: number;
+  /** ms each letter takes to roll */
+  duration?: number;
+  palette?: string[];
 }) {
   const from = text.split(" ");
   const into = to.split(" ");
   const words = Math.max(from.length, into.length);
   const ROLL =
-    "inline-block whitespace-pre transition-transform duration-500 ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:transition-none";
+    "inline-block whitespace-pre transition-transform ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:transition-none";
   // index of each word's first letter, so the stagger runs across the whole line
   const starts = Array.from({ length: words }, (_, w) => w).reduce<number[]>(
     (acc, w) => [
@@ -34,6 +57,14 @@ export default function RollText({
     ],
     [],
   );
+  const total = Math.max(
+    1,
+    starts[words - 1] + (into[words - 1]?.length ?? 0) - 1,
+  );
+  const timing = (g: number) => ({
+    transitionDelay: `${g * step}ms`,
+    transitionDuration: `${duration}ms`,
+  });
   return (
     <>
       <span className="sr-only">{text}</span>
@@ -51,7 +82,7 @@ export default function RollText({
                     <span
                       key={i}
                       className={`${ROLL} group-hover:-translate-y-full group-focus-visible:-translate-y-full`}
-                      style={{ transitionDelay: `${(start + i) * step}ms` }}
+                      style={timing(start + i)}
                     >
                       {c}
                     </span>
@@ -64,7 +95,12 @@ export default function RollText({
                     <span
                       key={i}
                       className={`${ROLL} translate-y-full group-hover:translate-y-0 group-focus-visible:translate-y-0`}
-                      style={{ transitionDelay: `${(start + i) * step}ms` }}
+                      style={{
+                        ...timing(start + i),
+                        ...(palette
+                          ? { color: along(palette, (start + i) / total) }
+                          : {}),
+                      }}
                     >
                       {c}
                     </span>

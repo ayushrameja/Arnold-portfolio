@@ -8,7 +8,8 @@
 @theme {
   --font-sans: "Google Sans Flex", system-ui, sans-serif;
   --font-display: var(--font-outfit), var(--font-sans), system-ui, sans-serif;
-  --font-condensed: var(--font-big-shoulders), "Arial Narrow", system-ui, sans-serif;
+  --font-condensed:
+    var(--font-big-shoulders), "Arial Narrow", system-ui, sans-serif;
   --font-serif: var(--font-instrument), Georgia, serif;
   --font-mono: var(--font-jetbrains), ui-monospace, monospace;
   --font-logo: "Plaster", system-ui, sans-serif;
@@ -95,7 +96,13 @@
   }
 
   .sunset-text {
-    background-image: linear-gradient(100deg, #fff 0%, var(--color-glow) 35%, var(--color-peach) 60%, var(--color-peri) 100%);
+    background-image: linear-gradient(
+      100deg,
+      #fff 0%,
+      var(--color-glow) 35%,
+      var(--color-peach) 60%,
+      var(--color-peri) 100%
+    );
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
@@ -110,13 +117,22 @@
 }
 
 @keyframes marquee {
-  from { transform: translateX(0); }
-  to { transform: translateX(-50%); }
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
 }
 
 @keyframes twinkle {
-  0%, 100% { opacity: 0.25; }
-  50% { opacity: 1; }
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -131,3 +147,17 @@
   }
 }
 
+/*
+ * Firefox-based browsers (Firefox, Zen…): backdrop blur is expensive there while scrolling, so the
+ * frosted panels become slightly more opaque solid panels instead. Same look at a glance, much less work.
+ */
+@supports (-moz-appearance: none) {
+  .glass,
+  [class*="backdrop-blur"] {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  .glass {
+    background: rgba(12, 16, 30, 0.88);
+  }
+}
