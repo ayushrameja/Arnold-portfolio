@@ -161,3 +161,26 @@
     background: rgba(12, 16, 30, 0.88);
   }
 }
+
+/* Career: "keep scrolling" dots, dropping in turn */
+.akd-drop {
+  opacity: 0.25;
+  animation: akd-drop 1.4s ease-in-out infinite;
+}
+@keyframes akd-drop {
+  0%,
+  100% {
+    opacity: 0.2;
+    transform: translateY(-2px);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(2px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .akd-drop {
+    animation: none;
+    opacity: 0.6;
+  }
+}
