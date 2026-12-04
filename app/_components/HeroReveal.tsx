@@ -97,6 +97,9 @@ type Entry = "sound" | "silent";
 /** The visitor's "enter with sound / silently" answer. Module scope: it survives moving around the
  *  site (same page load, so the browser still counts the click) but is asked again after a reload. */
 let entryChoice: Entry | null = null;
+/** True once the intro has played in this page load: coming back to the home page (Go back, the
+ *  logo) shows the hero as it ended instead of playing the whole intro again. */
+let introPlayed = false;
 const EASE: [number, number, number, number] = [0.65, 0, 0.35, 1];
 const OUT: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
@@ -537,7 +540,10 @@ function SoundToggle({
 
 export default function HeroReveal() {
   const reduce = useReducedMotion() ?? false;
-  const [phase, setPhase] = useState<Phase>("loading");
+  const [skipIntro] = useState(() => introPlayed);
+  const [phase, setPhase] = useState<Phase>(() =>
+    introPlayed ? "reveal" : "loading",
+  );
   const [portrait, setPortrait] = useState(false);
   const loadStartRef = useRef(0);
   const tiltStartRef = useRef(0);
@@ -575,6 +581,12 @@ export default function HeroReveal() {
 
   // Loading: the shown progress is the slower of "time passed" and "images actually loaded".
   useEffect(() => {
+    if (skipIntro) {
+      progress.set(1);
+      alt.set(0);
+      setLoaded(true);
+      return;
+    }
     let cancelled = false;
     let raf = 0;
     setPhase("loading");
@@ -609,7 +621,7 @@ export default function HeroReveal() {
       cancelled = true;
       cancelAnimationFrame(raf);
     };
-  }, [run, reduce, progress, alt]);
+  }, [run, reduce, progress, alt, skipIntro]);
 
   useEffect(() => {
     if (phase === "loading" && loaded && entry) setPhase("tilt");
@@ -720,6 +732,7 @@ export default function HeroReveal() {
   const phaseRef = useRef<Phase>("loading");
   useEffect(() => {
     phaseRef.current = phase;
+    if (phase === "reveal") introPlayed = true;
   }, [phase]);
 
   /** When the drop should hit (performance.now() time), or null once the intro is over. */
@@ -798,6 +811,7 @@ export default function HeroReveal() {
   }, []);
 
   const revealed = phase === "reveal";
+  const uiAt = skipIntro ? 0.05 : UI_AT_S;
   const fade = (delay: number, y = 14) => ({
     initial: { opacity: 0, y: reduce ? 0 : y },
     animate: { opacity: 1, y: 0 },
@@ -825,7 +839,9 @@ export default function HeroReveal() {
   const glowY = useMotionValue(-999);
   const glow = useMotionTemplate`radial-gradient(420px circle at ${glowX}px ${glowY}px, rgba(255,170,140,.22), rgba(255,170,140,0) 70%)`;
   const onPointerMove = (e: React.PointerEvent<HTMLElement>) => {
-    if (e.pointerType !== "mouse") return;
+    // Nothing moves with the mouse until the intro has finished: mid-tilt the beach, name and
+    // Arnold are separate layers, and drifting them apart showed two of him.
+    if (e.pointerType !== "mouse" || phase !== "reveal") return;
     const r = e.currentTarget.getBoundingClientRect();
     mx.set(((e.clientX - r.left) / r.width) * 2 - 1);
     my.set(((e.clientY - r.top) / r.height) * 2 - 1);
@@ -1039,7 +1055,7 @@ export default function HeroReveal() {
               <NameBehind
                 show={revealed}
                 portrait={portrait}
-                still={reduce}
+                still={reduce || skipIntro}
                 run={run}
               />
             </motion.div>
@@ -1083,7 +1099,7 @@ export default function HeroReveal() {
                     transition={{
                       duration: 0.9,
                       ease: OUT,
-                      delay: reduce ? 0 : UI_AT_S + 0.4,
+                      delay: reduce ? 0 : uiAt + 0.4,
                     }}
                   />
                   <motion.circle
@@ -1096,14 +1112,14 @@ export default function HeroReveal() {
                     animate={{ opacity: 1 }}
                     transition={{
                       duration: 0.4,
-                      delay: reduce ? 0 : UI_AT_S + 0.3,
+                      delay: reduce ? 0 : uiAt + 0.3,
                     }}
                   />
                 </svg>
                 <motion.p
                   className={`${MONO} absolute left-[72.4%] top-[27.6%] leading-[1.7] text-white/90`}
                   style={SHADOW}
-                  {...fade(UI_AT_S + 0.9, 6)}
+                  {...fade(uiAt + 0.9, 6)}
                 >
                   <span className="text-[#ffb7a6]">Fig. 01</span>
                   <br />
@@ -1283,7 +1299,7 @@ export default function HeroReveal() {
                 <div className="flex flex-col items-start gap-5">
                   <motion.p
                     className={`${MONO} inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.07] px-3 py-1 text-white/80 backdrop-blur`}
-                    {...fade(UI_AT_S)}
+                    {...fade(uiAt)}
                   >
                     <span
                       aria-hidden
@@ -1303,7 +1319,7 @@ export default function HeroReveal() {
                       <motion.li
                         key={k}
                         className="flex items-center gap-3"
-                        {...fade(UI_AT_S + 0.12 + i * 0.1, 8)}
+                        {...fade(uiAt + 0.12 + i * 0.1, 8)}
                       >
                         <span className="w-[4.5em] whitespace-nowrap text-[#ffb7a6]">
                           {k}
@@ -1332,27 +1348,27 @@ export default function HeroReveal() {
                     !reduce &&
                     setNameNonce((n) => n + 1)
                   }
-                  {...fade(UI_AT_S + 0.1)}
+                  {...fade(uiAt + 0.1)}
                 >
                   <Decode
                     text="Data Engineer + Analyst"
                     nonce={nameNonce}
                     still={reduce}
-                    delay={nameNonce === 0 ? UI_AT_S + 0.1 : 0}
+                    delay={nameNonce === 0 ? uiAt + 0.1 : 0}
                     duration={nameNonce === 0 ? 0.9 : 0.5}
                   />
                 </motion.p>
                 <motion.p
                   className="mt-3 text-[clamp(0.95rem,1.1cqw,1.05rem)] leading-relaxed text-white/75"
                   style={SHADOW}
-                  {...fade(UI_AT_S + 0.3)}
+                  {...fade(uiAt + 0.3)}
                 >
                   Pipelines, forecasts and dashboards that finance teams
                   actually use.
                 </motion.p>
                 <motion.div
                   className={`mt-5 flex flex-wrap items-center gap-3 ${portrait ? "justify-center" : ""}`}
-                  {...fade(UI_AT_S + 0.45)}
+                  {...fade(uiAt + 0.45)}
                 >
                   <SkyButton href="#work">Explore my work</SkyButton>
                   <SkyButton href="/resume" variant="moon">
@@ -1372,7 +1388,7 @@ export default function HeroReveal() {
               href="#story"
               className={`${MONO} group absolute bottom-[clamp(22px,5cqh,52px)] left-1/2 z-20 flex -translate-x-1/2 flex-col items-center gap-2 text-center text-white/75 transition-colors hover:text-white ${FOCUS}`}
               style={SHADOW}
-              {...fade(UI_AT_S + 0.9)}
+              {...fade(uiAt + 0.9)}
               exit={{ opacity: 0, transition: { duration: 0.3 } }}
             >
               <span className="text-[#ffb7a6] transition-transform duration-500 group-hover:translate-y-1">

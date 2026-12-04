@@ -128,6 +128,7 @@ export default function SkyButton(props: Props) {
 
   return (
     <motion.span
+      data-magnet="own"
       className={`inline-block ${className}`}
       style={{ x, y }}
       onPointerMove={move}
