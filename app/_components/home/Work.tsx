@@ -85,12 +85,12 @@ export default function Work() {
                       {c.tagline}
                     </span>
                   </span>
-                  {/* phones: the outcome on the left, a clear "Read the case" pill on the right */}
-                  <span className="col-start-2 mt-2 flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-3 md:col-start-auto md:mt-0 md:flex-col md:items-end md:justify-start md:gap-1">
+                  {/* phones: the outcome, then a full-width "Read the case" pill, the same on every row */}
+                  <span className="col-start-2 mt-2 flex min-w-0 flex-col items-stretch gap-3 md:col-start-auto md:mt-0 md:flex-col md:items-end md:justify-start md:gap-1">
                     <span className="whitespace-nowrap font-condensed text-3xl font-bold text-sand md:text-4xl">
                       {c.outcome.value}
                     </span>
-                    <span className="eyebrow flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-full border border-white/20 bg-white/[0.05] py-2.5 pl-4 pr-3 text-sand/80 transition-colors duration-500 group-hover:text-peach md:rounded-none md:border-0 md:bg-transparent md:p-0 md:text-sand/50">
+                    <span className="eyebrow flex shrink-0 items-center justify-between gap-2.5 whitespace-nowrap rounded-full md:justify-start border border-white/20 bg-white/[0.05] py-2.5 pl-4 pr-3 text-sand/80 transition-colors duration-500 group-hover:text-peach md:rounded-none md:border-0 md:bg-transparent md:p-0 md:text-sand/50">
                       <RollText text="Read the case" after="text-glow" />
                       <span className="hidden md:inline-flex">
                         <HorizonCue />
