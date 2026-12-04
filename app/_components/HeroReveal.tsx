@@ -35,6 +35,7 @@ import {
   useReducedMotion,
   useSpring,
   useTransform,
+  type MotionProps,
   type MotionValue,
 } from "framer-motion";
 import Link from "next/link";
@@ -115,12 +116,6 @@ const NODES: [number, number][] = [
 ];
 const NODE_X0 = NODES[0][0];
 const NODE_SPAN = NODES[NODES.length - 1][0] - NODE_X0;
-
-const VANCOUVER_TIME = new Intl.DateTimeFormat("en-US", {
-  timeZone: "America/Vancouver",
-  hour: "numeric",
-  minute: "2-digit",
-});
 
 const MONO = "font-mono text-[10.5px] uppercase tracking-[0.2em]";
 const SHADOW: CSSProperties = { textShadow: "0 1px 12px rgba(3,6,14,.7)" };
@@ -457,17 +452,22 @@ function RisingLetter({
 /**
  * The last beat of the intro: his name kicks up out of the sea BEHIND him. The letters sit between
  * the beach and the cut-out, so his body breaks the name, like a magazine cover.
+ *
+ * `trace`: the same name again, IN FRONT of him, as a thin outline only. Where his body hides the
+ * solid letters, their outline is drawn over him, so the full name always reads.
  */
 function NameBehind({
   show,
   portrait,
   still,
   run,
+  trace = false,
 }: {
   show: boolean;
   portrait: boolean;
   still: boolean;
   run: number;
+  trace?: boolean;
 }) {
   const rows = portrait ? NAME_ROWS.portrait : NAME_ROWS.landscape;
   let n = 0;
@@ -475,11 +475,17 @@ function NameBehind({
   return (
     <div
       aria-hidden
-      className="absolute inset-x-0 flex flex-col items-center font-condensed font-black uppercase leading-[0.82] text-[#f6eee8]"
+      className={`absolute inset-x-0 flex flex-col items-center font-condensed font-black uppercase leading-[0.82] ${trace ? "text-transparent" : "text-[#f6eee8]"}`}
       style={{
-        top: portrait ? "19%" : "43%", // phones: above him, so his head breaks the second line
-        fontSize: portrait ? "25cqw" : "13.6cqw",
-        textShadow: "0 0 60px rgba(255,160,140,.25)",
+        top: portrait ? "9.5%" : "43%", // phones: above his head, so nothing crosses his face
+        // sized to the window (cqw = hero width), so the name never runs off the edges
+        fontSize: portrait ? "22cqw" : "12cqw",
+        ...(trace
+          ? {
+              WebkitTextStroke: "1.5px rgba(255,224,214,.8)",
+              filter: "drop-shadow(0 0 10px rgba(255,160,140,.35))",
+            }
+          : { textShadow: "0 0 60px rgba(255,160,140,.25)" }),
       }}
     >
       {rows.map((row) => (
@@ -499,6 +505,41 @@ function NameBehind({
         </span>
       ))}
     </div>
+  );
+}
+
+/** The two numbers a visitor should see first. (They used to sit further down, in the story.) */
+const STATS = [
+  ["5+", "Years in data"],
+  ["6", "Certifications"],
+] as const;
+function HeroStats({
+  fade,
+  at,
+  className = "",
+}: {
+  fade: (
+    delay: number,
+    y?: number,
+  ) => Pick<MotionProps, "initial" | "animate" | "transition">;
+  at: number;
+  className?: string;
+}) {
+  return (
+    <dl className={`flex gap-3 ${className}`}>
+      {STATS.map(([v, l], i) => (
+        <motion.div
+          key={l}
+          className="flex min-w-[8.5rem] flex-col-reverse rounded-2xl border border-white/15 bg-[#0b0f1e]/45 px-5 py-3.5 text-left backdrop-blur-md max-[420px]:min-w-0 max-[420px]:flex-1 max-[420px]:px-4 max-[420px]:py-3"
+          {...fade(at + i * 0.1, 10)}
+        >
+          <dt className={`${MONO} mt-1.5 text-white/70`}>{l}</dt>
+          <dd className="font-condensed text-[clamp(2.4rem,3.4cqw,3.4rem)] font-bold leading-none tabular-nums text-[#ffe0d6] max-[420px]:text-4xl">
+            {v}
+          </dd>
+        </motion.div>
+      ))}
+    </dl>
   );
 }
 
@@ -550,7 +591,6 @@ export default function HeroReveal() {
   const [entry, setEntry] = useState<Entry | null>(entryChoice);
   const [loaded, setLoaded] = useState(false);
   const [run] = useState(0); // key for the intro's animated pieces
-  const [time, setTime] = useState("");
   const [nameNonce, setNameNonce] = useState(0);
 
   const progress = useMotionValue(0); // 0..1, loading
@@ -563,13 +603,6 @@ export default function HeroReveal() {
     alt,
     (v) => `+${String(Math.round(v)).padStart(2, "0")}°`,
   );
-
-  useEffect(() => {
-    const tick = () => setTime(VANCOUVER_TIME.format(new Date()));
-    tick();
-    const t = window.setInterval(tick, 30_000);
-    return () => clearInterval(t);
-  }, []);
 
   useEffect(() => {
     const mq = window.matchMedia("(max-aspect-ratio: 4/5)");
@@ -853,7 +886,7 @@ export default function HeroReveal() {
     <div className="relative">
       <section
         ref={heroRef}
-        className="relative h-dvh w-full overflow-hidden bg-[#070b14] text-white"
+        className="relative h-dvh w-full overflow-clip bg-[#070b14] text-white"
         style={{
           containerType: "size",
           ["--pad" as string]: "clamp(20px, 3.2vw, 48px)",
@@ -1082,51 +1115,19 @@ export default function HeroReveal() {
                 }}
               />
             </motion.div>
-            {/* Caption pinned to the photo, the way a data point gets annotated (wide screens only) */}
-            {!portrait && revealed && (
-              <div aria-hidden className="absolute inset-0">
-                <svg
-                  viewBox="0 0 2720 1536"
-                  className="absolute inset-0 h-full w-full overflow-visible"
-                  fill="none"
-                >
-                  <motion.path
-                    d="M1764 566 L1900 452 H1952"
-                    stroke="rgba(255,255,255,.75)"
-                    strokeWidth="2.5"
-                    initial={{ pathLength: reduce ? 1 : 0 }}
-                    animate={{ pathLength: 1 }}
-                    transition={{
-                      duration: 0.9,
-                      ease: OUT,
-                      delay: reduce ? 0 : uiAt + 0.4,
-                    }}
-                  />
-                  <motion.circle
-                    cx="1764"
-                    cy="566"
-                    r="9"
-                    stroke="rgba(255,255,255,.85)"
-                    strokeWidth="2.5"
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    transition={{
-                      duration: 0.4,
-                      delay: reduce ? 0 : uiAt + 0.3,
-                    }}
-                  />
-                </svg>
-                <motion.p
-                  className={`${MONO} absolute left-[72.4%] top-[27.6%] leading-[1.7] text-white/90`}
-                  style={SHADOW}
-                  {...fade(uiAt + 0.9, 6)}
-                >
-                  <span className="text-[#ffb7a6]">Fig. 01</span>
-                  <br />
-                  Arnold, end of blue hour
-                </motion.p>
-              </div>
-            )}
+            {/* ...and the name's outline in front of him, so the letters he hides still read */}
+            <motion.div
+              className="pointer-events-none absolute inset-0"
+              style={{ x: nameX, y: nameY }}
+            >
+              <NameBehind
+                show={revealed}
+                portrait={portrait}
+                still={reduce || skipIntro}
+                run={run}
+                trace
+              />
+            </motion.div>
           </Cover>
           {/* warm light that follows the cursor */}
           <motion.div
@@ -1159,7 +1160,7 @@ export default function HeroReveal() {
           transition={{ duration: 1.2, delay: revealed && !reduce ? 0.3 : 0 }}
         />
 
-        {/* Top: the wordmark (plain markup, no fade: there from the very first frame, even before hydration) and Vancouver time. Corners only: the centre stays clear for his head. */}
+        {/* Top: the wordmark (plain markup, no fade: there from the very first frame, even before hydration) and the sound toggle. Corners only: the centre stays clear for his head. */}
         <header className="absolute inset-x-0 top-0 z-30 flex items-start justify-between px-[var(--pad)] pt-[clamp(16px,2.6vw,34px)]">
           <Link
             href="/"
@@ -1175,13 +1176,6 @@ export default function HeroReveal() {
           >
             {/* Sound toggle: a small rounded pill with animated bars while playing */}
             <SoundToggle on={soundOn} onToggle={toggleSound} />
-
-            <span>
-              <span className="max-[420px]:hidden">Vancouver </span>
-              <span suppressHydrationWarning className="tabular-nums">
-                {time}
-              </span>
-            </span>
           </div>
         </header>
 
@@ -1294,50 +1288,15 @@ export default function HeroReveal() {
               }`}
               exit={{ opacity: 0, transition: { duration: 0.3 } }}
             >
-              {/* bottom-left: where he is, what he does, since when (wide screens) */}
-              {!portrait && (
-                <div className="flex flex-col items-start gap-5">
-                  <motion.p
-                    className={`${MONO} inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.07] px-3 py-1 text-white/80 backdrop-blur`}
-                    {...fade(uiAt)}
-                  >
-                    <span
-                      aria-hidden
-                      className="h-1.5 w-1.5 rounded-full bg-[#ffb7a6] shadow-[0_0_10px_#ffb7a6]"
-                    />
-                    Vancouver, BC · 49.28° N
-                  </motion.p>
-                  <ul
-                    className={`${MONO} flex flex-col gap-3 text-white/85`}
-                    style={SHADOW}
-                  >
-                    {[
-                      ["Role", "Data Engineer + Analyst"],
-                      ["Now", "Analyst, Coulson Group"],
-                      ["Data", "Since 2021"],
-                    ].map(([k, v], i) => (
-                      <motion.li
-                        key={k}
-                        className="flex items-center gap-3"
-                        {...fade(uiAt + 0.12 + i * 0.1, 8)}
-                      >
-                        <span className="w-[4.5em] whitespace-nowrap text-[#ffb7a6]">
-                          {k}
-                        </span>
-                        <span aria-hidden className="h-px w-8 bg-white/30" />
-                        <span>{v}</span>
-                      </motion.li>
-                    ))}
-                  </ul>
-                </div>
-              )}
+              {/* bottom-left (phones: under the role): the two numbers people should see first */}
+              {!portrait && <HeroStats fade={fade} at={uiAt} />}
 
               {/* bottom-right (phones: the whole block): the role, one line, the links */}
               <div
                 className={
                   portrait
                     ? "flex flex-col items-center text-center"
-                    : "flex max-w-[min(28rem,32cqw)] flex-col items-end text-right"
+                    : "flex max-w-[min(30rem,34cqw)] flex-col items-end text-right"
                 }
               >
                 <motion.p
@@ -1359,20 +1318,25 @@ export default function HeroReveal() {
                   />
                 </motion.p>
                 <motion.p
-                  className="mt-3 text-[clamp(0.95rem,1.1cqw,1.05rem)] leading-relaxed text-white/75"
+                  className="mt-3 text-[clamp(0.95rem,1.1cqw,1.05rem)] leading-relaxed text-white/80"
                   style={SHADOW}
                   {...fade(uiAt + 0.3)}
                 >
                   Pipelines, forecasts and dashboards that finance teams
-                  actually use.
+                  actually use. Now at Coulson Group.
                 </motion.p>
+                {portrait && (
+                  <HeroStats fade={fade} at={uiAt + 0.35} className="mt-4" />
+                )}
                 <motion.div
-                  className={`mt-5 flex flex-wrap items-center gap-3 ${portrait ? "justify-center" : ""}`}
+                  className={`mt-5 flex flex-wrap items-center gap-3 ${portrait ? "justify-center" : "justify-end"}`}
                   {...fade(uiAt + 0.45)}
                 >
-                  <SkyButton href="#work">Explore my work</SkyButton>
-                  <SkyButton href="/resume" variant="moon">
-                    Resume
+                  <SkyButton href="#contact" size="lg">
+                    Contact me
+                  </SkyButton>
+                  <SkyButton href="#work" variant="moon" size="lg">
+                    See my work
                   </SkyButton>
                 </motion.div>
               </div>
