@@ -211,7 +211,7 @@ export default function Work() {
                             className="work-rowlight pointer-events-none absolute -inset-x-3 inset-y-0 rounded-2xl opacity-0 transition-opacity duration-700 group-data-[active=true]:opacity-100 lg:hidden"
                           />
 
-                          <span className="eyebrow relative hidden tabular-nums text-sand/40 transition-colors duration-500 group-data-[active=true]:text-peach lg:block">
+                          <span className="eyebrow relative hidden tabular-nums text-sand/60 transition-colors duration-500 group-data-[active=true]:text-peach lg:block">
                             {c.index}
                           </span>
 
@@ -226,7 +226,7 @@ export default function Work() {
                             <span className="mt-4 block font-condensed text-[clamp(1.9rem,6vw,3rem)] font-bold uppercase leading-[0.95] text-sand transition-colors duration-500 lg:mt-0 lg:text-[clamp(1.5rem,2.3vw,2.25rem)] lg:text-sand/60 lg:group-data-[active=true]:text-glow">
                               {c.title}
                             </span>
-                            <span className="mt-3 block max-w-xl text-base text-sand/65 lg:mt-1.5 lg:text-[0.92rem] lg:leading-snug lg:text-sand/45 lg:transition-colors lg:duration-500 lg:group-data-[active=true]:text-sand/75">
+                            <span className="mt-3 block max-w-xl text-base text-sand/65 lg:mt-1.5 lg:text-[0.92rem] lg:leading-snug lg:text-sand/60 lg:transition-colors lg:duration-500 lg:group-data-[active=true]:text-sand/75">
                               {c.tagline}
                             </span>
                             <span className="sr-only max-lg:hidden">
@@ -315,7 +315,7 @@ export default function Work() {
                         ))}
                       </span>
                     </span>
-                    <span className="text-sand/35">
+                    <span className="text-sand/60">
                       / {String(N).padStart(2, "0")}
                     </span>
                   </span>

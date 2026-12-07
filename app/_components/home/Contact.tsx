@@ -6,7 +6,7 @@ import { Chapter, Reveal, TideText } from "@/components/story";
 import SkyButton from "@/components/SkyButton";
 
 const FIELD =
-  "w-full rounded-2xl border border-white/10 bg-white/[0.04] px-5 py-4 text-sand placeholder:text-sand/35 outline-none transition-colors focus:border-peach/70 focus:bg-white/[0.07]";
+  "w-full rounded-2xl border border-white/10 bg-white/[0.04] px-5 py-4 text-sand placeholder:text-sand/55 outline-none transition-colors focus:border-peach/70 focus:bg-white/[0.07]";
 
 /** The last chapter. It's late, the city lights are on: say hello. */
 export default function Contact() {

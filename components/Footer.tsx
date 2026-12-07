@@ -62,10 +62,10 @@ export default function Footer() {
         {/* Index */}
         <div className="grid grid-cols-2 gap-x-8 gap-y-10 md:grid-cols-4">
           <nav aria-label="Footer" className="flex flex-col gap-2.5">
-            <p className="eyebrow mb-2 text-sand/40">Chapters</p>
+            <p className="eyebrow mb-2 text-sand/60">Chapters</p>
             {CHAPTERS.map((c, i) => (
               <Link key={c.href} href={c.href} className={LINK}>
-                <span className="mr-2 font-mono text-[11px] text-sand/30">
+                <span className="mr-2 font-mono text-[11px] text-sand/60">
                   0{i + 2}
                 </span>
                 {c.label}
@@ -73,7 +73,7 @@ export default function Footer() {
             ))}
           </nav>
           <div className="flex flex-col gap-2.5">
-            <p className="eyebrow mb-2 text-sand/40">Elsewhere</p>
+            <p className="eyebrow mb-2 text-sand/60">Elsewhere</p>
             <a href={`mailto:${LINKS.email}`} className={LINK}>
               Email
             </a>
@@ -90,17 +90,17 @@ export default function Footer() {
             </Link>
           </div>
           <div className="flex flex-col gap-2.5">
-            <p className="eyebrow mb-2 text-sand/40">Local time</p>
+            <p className="eyebrow mb-2 text-sand/60">Local time</p>
             <p className="font-condensed text-4xl font-black uppercase leading-none text-sand tabular-nums">
               {time || " "}
             </p>
             <p className="text-sand/50">Vancouver, BC</p>
-            <p className="font-mono text-[11px] text-sand/30">
+            <p className="font-mono text-[11px] text-sand/60">
               49.28° N · 123.12° W
             </p>
           </div>
-          <div className="flex flex-col gap-2.5 text-sand/45">
-            <p className="eyebrow mb-2 text-sand/40">Colophon</p>
+          <div className="flex flex-col gap-2.5 text-sand/60">
+            <p className="eyebrow mb-2 text-sand/60">Colophon</p>
             <p>
               Hero scenes made with AI (MiniMax) from real photos of Arnold.
             </p>
@@ -122,7 +122,7 @@ export default function Footer() {
           </div>
         </div>
 
-        <div className="mt-12 flex flex-wrap items-center justify-between gap-x-6 gap-y-4 border-t border-line pt-6 font-mono text-[11px] uppercase tracking-[0.18em] text-sand/35">
+        <div className="mt-12 flex flex-wrap items-center justify-between gap-x-6 gap-y-4 border-t border-line pt-6 font-mono text-[11px] uppercase tracking-[0.18em] text-sand/60">
           <span>© {new Date().getFullYear()} Arnold Kevin Desouza</span>
           <span className="hidden md:inline">Data Engineer + Analyst</span>
           <button
