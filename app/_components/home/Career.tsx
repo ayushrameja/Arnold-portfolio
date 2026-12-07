@@ -2,9 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
-  AnimatePresence,
   motion,
-  useMotionValueEvent,
   useReducedMotion,
   useScroll,
   useTransform,
@@ -30,17 +28,32 @@ const PATH = STARS.map(([x, y], i) => `${i ? "L" : "M"}${x},${y}`).join(" ");
  * each role lights up in turn, oldest to newest. On phones it becomes a plain list of stars.
  */
 export default function Career() {
-  const ref = useRef<HTMLDivElement>(null);
+  const deskRef = useRef<HTMLOListElement>(null);
   const listRef = useRef<HTMLOListElement>(null);
   const reduce = useReducedMotion();
   const lenis = useLenis();
+  // Desktop: the line is drawn as the roles scroll past the middle of the screen
   const { scrollYProgress: p } = useScroll({
-    target: ref,
-    offset: ["start start", "end end"],
+    target: deskRef,
+    offset: ["start 55%", "end 55%"],
   });
-  const draw = useTransform(p, [0.05, 0.9], [0, 1]);
+  const draw = useTransform(p, [0, 1], [0, 1]);
+  // the role crossing the middle of the screen is the current one
   const [active, setActive] = useState(0);
-  useMotionValueEvent(p, "change", (v) => setActive(stopAt(v)));
+  useEffect(() => {
+    const items = deskRef.current?.querySelectorAll<HTMLElement>(":scope > li");
+    if (!items?.length) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries)
+          if (e.isIntersecting)
+            setActive(Number((e.target as HTMLElement).dataset.stop));
+      },
+      { rootMargin: "-45% 0px -54% 0px" },
+    );
+    items.forEach((li) => io.observe(li));
+    return () => io.disconnect();
+  }, []);
   const role = ROLES[active];
 
   // Phones: which stop is at the middle of the screen, for the sticky counter
@@ -66,13 +79,12 @@ export default function Career() {
   }, []);
   const fill = useTransform(lp, [0, 1], [0, 1]);
 
-  /** Jump to a stop (desktop): scroll to the middle of its slice of the pinned section. */
+  /** Jump to a stop (desktop): bring that role to the middle of the screen. */
   const goTo = (i: number) => {
-    const el = ref.current;
-    if (!el) return;
-    const top = el.getBoundingClientRect().top + window.scrollY;
-    const travel = el.offsetHeight - window.innerHeight;
-    const y = top + (0.05 + ((i + 0.5) / ROLES.length) * 0.85) * travel;
+    const li = deskRef.current?.children[i] as HTMLElement | undefined;
+    if (!li) return;
+    const r = li.getBoundingClientRect();
+    const y = window.scrollY + r.top + r.height / 2 - window.innerHeight / 2;
     if (lenis) lenis.scrollTo(y, { duration: 1.1 });
     else window.scrollTo({ top: y, behavior: reduce ? "auto" : "smooth" });
   };
@@ -98,164 +110,158 @@ export default function Career() {
         </h2>
       </div>
 
-      {/* Desktop: pinned constellation, with its title, progress and a scroll hint pinned along with it */}
-      <div
-        ref={ref}
-        className="relative hidden pt-[10vh] md:block"
-        style={{ height: `${ROLES.length * 75 + 40}vh` }}
-      >
-        <div className="sticky top-0 flex h-dvh flex-col justify-center gap-[3vh] px-[var(--pad)] py-[9vh]">
-          <div className="mx-auto flex w-full max-w-7xl items-end justify-between gap-8">
-            <div>
-              <Chapter n="03">Career</Chapter>
-              <p
-                aria-hidden
-                className="mt-4 font-condensed text-[clamp(2.6rem,5vw,5rem)] font-black uppercase leading-[0.85]"
-              >
-                Five stops, <span className="text-peach">one line</span>
-              </p>
-            </div>
-            {/* progress: where you are on the line; each stop jumps to its role */}
-            <div className="flex flex-col items-end gap-3">
-              <p className="eyebrow tabular-nums text-sand/60">
-                Stop{" "}
-                <span className="text-glow">
-                  {String(active + 1).padStart(2, "0")}
-                </span>{" "}
-                / {String(ROLES.length).padStart(2, "0")}
-              </p>
-              <ol className="flex items-center gap-1" aria-label="Career stops">
-                {ROLES.map((r, i) => (
-                  <li key={r.org}>
-                    <button
-                      type="button"
-                      onClick={() => goTo(i)}
-                      aria-label={`${r.org}, ${r.start.slice(-4)}`}
-                      aria-current={i === active ? "step" : undefined}
-                      className="group/dot flex h-8 cursor-pointer items-center px-1 outline-none focus-visible:ring-2 focus-visible:ring-peach/80"
-                    >
-                      <span
-                        className={`block h-1.5 rounded-full transition-all duration-500 ${
-                          i === active
-                            ? "w-9 bg-glow"
-                            : i < active
-                              ? "w-4 bg-peach/70"
-                              : "w-4 bg-white/20 group-hover/dot:bg-white/45"
-                        }`}
-                      />
-                    </button>
-                  </li>
-                ))}
-              </ol>
-            </div>
-          </div>
+      {/* Desktop (after Kakkar's site): the left column is pinned and never changes size (title,
+          counter, constellation, hint), so nothing in it jumps; the roles scroll by on the right and
+          the one crossing the middle of the screen lights up, and its star with it. */}
+      <div className="mx-auto hidden max-w-7xl grid-cols-[minmax(0,5fr)_minmax(0,6fr)] gap-16 px-[var(--pad)] md:grid">
+        <div className="sticky top-0 flex h-dvh flex-col justify-center py-[8vh]">
+          <Chapter n="03">Career</Chapter>
+          <p
+            aria-hidden
+            className="mt-6 font-condensed text-[clamp(2.6rem,5vw,5rem)] font-black uppercase leading-[0.85]"
+          >
+            Five stops, <br />
+            <span className="text-peach">one line</span>
+          </p>
 
-          <div className="mx-auto grid w-full max-w-7xl grid-cols-[1.25fr_1fr] items-center gap-12">
-            <svg
-              viewBox="0 0 1000 600"
-              className="max-h-[52dvh] w-full overflow-visible"
-              aria-hidden
+          {/* progress: where you are on the line; each stop jumps to its role */}
+          <div className="mt-[6vh] flex items-center justify-between gap-4">
+            <p
+              className="eyebrow min-w-0 truncate tabular-nums text-sand/60"
+              aria-live="polite"
             >
-              <path
-                d={PATH}
-                fill="none"
-                stroke="rgba(244,237,231,.12)"
-                strokeWidth={1.5}
-                strokeDasharray="3 6"
-              />
-              <motion.path
-                d={PATH}
-                fill="none"
-                stroke="url(#career-line)"
-                strokeWidth={2}
-                strokeLinecap="round"
-                style={{ pathLength: reduce ? 1 : draw }}
-              />
-              <defs>
-                <linearGradient id="career-line" x1="0" x2="1">
-                  <stop offset="0" stopColor="#c3cdff" />
-                  <stop offset="1" stopColor="#ffb7a6" />
-                </linearGradient>
-              </defs>
-              {STARS.map(([x, y], i) => {
-                const lit = i <= active;
-                return (
-                  <g key={i} className="cursor-pointer" onClick={() => goTo(i)}>
-                    {/* bigger invisible target, so the stars are easy to click */}
-                    <circle cx={x} cy={y} r={40} fill="transparent" />
-                    <motion.circle
-                      cx={x}
-                      cy={y}
-                      r={28}
-                      fill="#ffb7a6"
-                      initial={false}
-                      animate={{
-                        opacity: i === active ? 0.18 : 0,
-                        scale: i === active ? 1 : 0.4,
-                      }}
-                      style={{ transformOrigin: `${x}px ${y}px` }}
+              Stop{" "}
+              <span className="text-glow">
+                {String(active + 1).padStart(2, "0")}
+              </span>{" "}
+              / {String(ROLES.length).padStart(2, "0")}
+              <span className="mx-2 text-sand/30">·</span>
+              <span className="text-sand/85">{role.org}</span>
+            </p>
+            <ol
+              className="flex shrink-0 items-center gap-1"
+              aria-label="Career stops"
+            >
+              {ROLES.map((r, i) => (
+                <li key={r.org}>
+                  <button
+                    type="button"
+                    onClick={() => goTo(i)}
+                    aria-label={`${r.org}, ${r.start.slice(-4)}`}
+                    aria-current={i === active ? "step" : undefined}
+                    className="group/dot flex h-8 cursor-pointer items-center px-1 outline-none focus-visible:ring-2 focus-visible:ring-peach/80"
+                  >
+                    <span
+                      className={`block h-1.5 rounded-full transition-all duration-500 ${
+                        i === active
+                          ? "w-7 bg-glow"
+                          : i < active
+                            ? "w-3 bg-peach/70"
+                            : "w-3 bg-white/20 group-hover/dot:bg-white/45"
+                      }`}
                     />
-                    <motion.circle
-                      cx={x}
-                      cy={y}
-                      r={4}
-                      initial={false}
-                      animate={{
-                        r: i === active ? 9 : lit ? 6 : 4,
-                        fill: lit ? "#ffe0d6" : "#3a4166",
-                      }}
-                      transition={{
-                        type: "spring",
-                        stiffness: 300,
-                        damping: 20,
-                      }}
-                    />
-                    <text
-                      x={x}
-                      y={y + 44}
-                      textAnchor="middle"
-                      fontSize={15}
-                      letterSpacing="2"
-                      fill={
-                        lit ? "rgba(244,237,231,.85)" : "rgba(244,237,231,.3)"
-                      }
-                      className="font-mono uppercase"
-                    >
-                      {ROLES[i].start.slice(-4)}
-                    </text>
-                  </g>
-                );
-              })}
-            </svg>
-
-            <div className="relative min-h-[24rem]" aria-live="polite">
-              <AnimatePresence mode="wait">
-                <motion.article
-                  key={role.org}
-                  initial={{ opacity: 0, y: 24, filter: "blur(6px)" }}
-                  animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                  exit={{ opacity: 0, y: -24, filter: "blur(6px)" }}
-                  transition={{ duration: 0.45 }}
-                >
-                  <RoleCard role={role} />
-                </motion.article>
-              </AnimatePresence>
-            </div>
+                  </button>
+                </li>
+              ))}
+            </ol>
           </div>
+
+          <svg
+            viewBox="-60 10 1120 600"
+            className="mt-[4vh] aspect-[1120/600] max-h-[38dvh] w-full overflow-visible"
+            aria-hidden
+          >
+            <path
+              d={PATH}
+              fill="none"
+              stroke="rgba(244,237,231,.12)"
+              strokeWidth={1.5}
+              strokeDasharray="3 6"
+            />
+            <motion.path
+              d={PATH}
+              fill="none"
+              stroke="url(#career-line)"
+              strokeWidth={2}
+              strokeLinecap="round"
+              style={{ pathLength: reduce ? 1 : draw }}
+            />
+            <defs>
+              <linearGradient id="career-line" x1="0" x2="1">
+                <stop offset="0" stopColor="#c3cdff" />
+                <stop offset="1" stopColor="#ffb7a6" />
+              </linearGradient>
+            </defs>
+            {STARS.map(([x, y], i) => {
+              const lit = i <= active;
+              return (
+                <g key={i} className="cursor-pointer" onClick={() => goTo(i)}>
+                  {/* bigger invisible target, so the stars are easy to click */}
+                  <circle cx={x} cy={y} r={40} fill="transparent" />
+                  <motion.circle
+                    cx={x}
+                    cy={y}
+                    r={28}
+                    fill="#ffb7a6"
+                    initial={false}
+                    animate={{
+                      opacity: i === active ? 0.18 : 0,
+                      scale: i === active ? 1 : 0.4,
+                    }}
+                    style={{ transformOrigin: `${x}px ${y}px` }}
+                  />
+                  <motion.circle
+                    cx={x}
+                    cy={y}
+                    r={4}
+                    initial={false}
+                    animate={{
+                      r: i === active ? 9 : lit ? 6 : 4,
+                      fill: lit ? "#ffe0d6" : "#3a4166",
+                    }}
+                    transition={{ type: "spring", stiffness: 300, damping: 20 }}
+                  />
+                  <text
+                    x={x}
+                    y={y + 44}
+                    textAnchor="middle"
+                    fontSize={18}
+                    letterSpacing="2"
+                    fill={
+                      lit ? "rgba(244,237,231,.85)" : "rgba(244,237,231,.3)"
+                    }
+                    className="font-mono uppercase"
+                  >
+                    {ROLES[i].start.slice(-4)}
+                  </text>
+                </g>
+              );
+            })}
+          </svg>
 
           {/* scroll hint: says there's more, until the last stop */}
-          <div className="mx-auto flex w-full max-w-7xl justify-center">
-            <motion.p
-              aria-hidden
-              className="eyebrow flex items-center gap-3 text-sand/55"
-              animate={{ opacity: last ? 0 : 1 }}
-              transition={{ duration: 0.4 }}
-            >
-              <ScrollDots />
-              Keep scrolling to follow the line
-            </motion.p>
-          </div>
+          <p
+            aria-hidden
+            className={`eyebrow mt-6 flex items-center gap-3 text-sand/55 transition-opacity duration-500 ${last ? "opacity-0" : ""}`}
+          >
+            <ScrollDots />
+            Keep scrolling to follow the line
+          </p>
         </div>
+
+        <ol ref={deskRef} className="relative pb-[38vh] pt-[30vh]">
+          {ROLES.map((r, i) => (
+            <li
+              key={r.org}
+              data-stop={i}
+              className={`pb-[16vh] transition-opacity duration-500 last:pb-0 ${i === active ? "" : "opacity-40"}`}
+            >
+              <article>
+                <RoleCard role={r} />
+              </article>
+            </li>
+          ))}
+        </ol>
       </div>
       {/* the real heading for screen readers on desktop */}
       <h2 className="sr-only max-md:hidden">Career: five stops, one line</h2>
@@ -305,14 +311,6 @@ export default function Career() {
         </ol>
       </div>
     </section>
-  );
-}
-
-/** stop index for a scroll progress (0..1) of the pinned section */
-function stopAt(v: number) {
-  return Math.min(
-    ROLES.length - 1,
-    Math.max(0, Math.floor(((v - 0.05) / 0.85) * ROLES.length)),
   );
 }
 

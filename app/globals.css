@@ -184,3 +184,47 @@
     opacity: 0.6;
   }
 }
+
+/* Work: case cards (app/_components/home/Work). A soft sunset light follows the cursor across the
+   card, and the arrow nudges now and then so the button reads as one before you hover it. */
+.case-light {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.5s;
+  background: radial-gradient(
+    420px circle at var(--mx, 50%) var(--my, 50%),
+    rgb(255 143 126 / 0.14),
+    transparent 65%
+  );
+}
+.case-card:hover .case-light {
+  opacity: 1;
+}
+.case-arrow {
+  animation: case-nudge 3.2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+.case-card:hover .case-arrow,
+.case-card:focus-visible .case-arrow {
+  animation: none;
+}
+@keyframes case-nudge {
+  0%,
+  70%,
+  100% {
+    translate: 0 0;
+  }
+  80% {
+    translate: 5px 0;
+  }
+  90% {
+    translate: 0 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .case-arrow {
+    animation: none;
+  }
+}
