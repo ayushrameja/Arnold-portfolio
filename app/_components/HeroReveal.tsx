@@ -38,7 +38,7 @@ import {
   type MotionValue,
 } from "framer-motion";
 import Link from "next/link";
-import { createPortal } from "react-dom";
+import { createPortal, preload as preloadResource } from "react-dom";
 import { useLenis } from "lenis/react";
 import SkyButton from "@/components/SkyButton";
 import { createSoundtrack, type Soundtrack } from "@/lib/soundtrack";
@@ -47,9 +47,9 @@ import { createSoundtrack, type Soundtrack } from "@/lib/soundtrack";
 const V = "?v=2";
 
 const IMAGES = {
-  sky: `/assets/hero/sky.jpg${V}`,
-  hero: `/assets/hero/hero.jpg${V}`,
-  heroMobile: `/assets/hero/hero-mobile.jpg${V}`,
+  sky: `/assets/hero/sky.webp${V}`,
+  hero: `/assets/hero/hero.webp${V}`,
+  heroMobile: `/assets/hero/hero-mobile.webp${V}`,
 };
 
 // Optional media: each only shows/plays once the file exists in /public/assets/hero.
@@ -86,6 +86,7 @@ const LIVING = {
   },
 } as const;
 
+const PORTRAIT_MQ = "(max-aspect-ratio: 4/5)";
 const LANDSCAPE = 2720 / 1536;
 const PORTRAIT = 1536 / 2720;
 // Phones: the full-length photo leaves him small, so the photo (beach, loop and cut-out alike) is pushed in
@@ -631,6 +632,8 @@ function SoundToggle({
 }
 
 export default function HeroReveal() {
+  // The sky is the first big paint: put it in the page's <head> so it downloads before the JS runs
+  preloadResource(IMAGES.sky, { as: "image", fetchPriority: "high" });
   const reduce = useReducedMotion() ?? false;
   const [skipIntro] = useState(() => introPlayed);
   const [phase, setPhase] = useState<Phase>(() =>
@@ -655,7 +658,7 @@ export default function HeroReveal() {
   );
 
   useEffect(() => {
-    const mq = window.matchMedia("(max-aspect-ratio: 4/5)");
+    const mq = window.matchMedia(PORTRAIT_MQ);
     const update = () => setPortrait(mq.matches);
     update();
     mq.addEventListener("change", update);
@@ -680,7 +683,9 @@ export default function HeroReveal() {
     const minMs = reduce ? 350 : MIN_LOADING_MS;
     const start = performance.now();
     loadStartRef.current = start;
-    const srcs = Object.values(IMAGES);
+    // only the photo this screen will show: phones never download the landscape one, and vice versa
+    const phone = window.matchMedia(PORTRAIT_MQ).matches;
+    const srcs = [IMAGES.sky, phone ? IMAGES.heroMobile : IMAGES.hero];
     let done = 0;
     srcs.forEach((s) => preload(s).then(() => (done += 1)));
     const step = (now: number) => {
@@ -856,7 +861,8 @@ export default function HeroReveal() {
   useEffect(() => {
     const track = createSoundtrack(SOUNDTRACK_SRC);
     trackRef.current = track;
-    void track.load(); // fetch + decode now, so the first beat is instant
+    // No fetch here: the site starts silent, so the 2.8 MB track loads only once sound is turned on
+    // (play() fetches and decodes it, and the drop is re-cued for however long that takes).
     // Back on the home page after turning the sound on: the earlier click still counts, so play
     if (soundChosen && !userMutedRef.current) startSound();
     return () => {
@@ -948,6 +954,7 @@ export default function HeroReveal() {
                 <img
                   src={IMAGES.sky}
                   alt=""
+                  fetchPriority="high"
                   className="absolute inset-0 h-full w-full"
                 />
                 {/* Reticle on the moon: the reference point of the chart */}
@@ -1069,11 +1076,16 @@ export default function HeroReveal() {
                 className="absolute inset-0"
                 style={portrait ? PORTRAIT_ZOOM : undefined}
               >
-              <img
-                src={portrait ? IMAGES.heroMobile : IMAGES.hero}
-                alt="Arnold Kevin Desouza standing on a beach at dusk, in a linen shirt over a white tee"
-                className="absolute inset-0 h-full w-full"
-              />
+              {/* <picture>, not state: the browser picks the file before any JS runs, so a phone never
+                  downloads the landscape photo (and a laptop never the portrait one) */}
+              <picture>
+                <source media={PORTRAIT_MQ} srcSet={IMAGES.heroMobile} />
+                <img
+                  src={IMAGES.hero}
+                  alt="Arnold Kevin Desouza standing on a beach at dusk, in a linen shirt over a white tee"
+                  className="absolute inset-0 h-full w-full"
+                />
+              </picture>
               {revealed && !reduce && (
                 <motion.div
                   key={`living-${run}-${portrait ? "p" : "l"}`}
@@ -1122,17 +1134,23 @@ export default function HeroReveal() {
               className="absolute inset-0"
               style={portrait ? PORTRAIT_ZOOM : undefined}
             >
-              <img
-                src={living.cutout}
-                alt=""
-                className="absolute inset-0 h-full w-full"
-              />
+              <picture>
+                <source media={PORTRAIT_MQ} srcSet={MEDIA.cutoutMobile} />
+                <img
+                  src={MEDIA.cutout}
+                  alt=""
+                  className="absolute inset-0 h-full w-full"
+                />
+              </picture>
               <div
                 ref={shadowRef}
                 className="absolute inset-0 opacity-0 mix-blend-multiply"
                 style={{
-                  WebkitMaskImage: `url(${living.cutout})`,
-                  maskImage: `url(${living.cutout})`,
+                  // only once the loop plays (the shadow exists for it), by when the framing is known
+                  ...(loopReady && {
+                    WebkitMaskImage: `url(${living.cutout})`,
+                    maskImage: `url(${living.cutout})`,
+                  }),
                   WebkitMaskSize: "100% 100%",
                   maskSize: "100% 100%",
                   background: `radial-gradient(${living.r} at var(--sx, ${living.x[0]}%) ${living.y}%, rgba(18,12,30,.78) 0%, rgba(18,12,30,.4) 45%, rgba(18,12,30,0) 100%)`,

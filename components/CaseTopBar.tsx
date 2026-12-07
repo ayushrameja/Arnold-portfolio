@@ -49,12 +49,12 @@ export default function CaseTopBar({
           >
             Work
           </Link>
-          <span aria-hidden className="text-sand/30">
+          <span aria-hidden className="text-sand/60">
             /
           </span>
           <span aria-current="page" className="text-sand/85">
             Case {index}
-            <span className="text-sand/40">
+            <span className="text-sand/60">
               {" "}
               of {String(total).padStart(2, "0")}
             </span>

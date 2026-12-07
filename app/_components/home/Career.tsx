@@ -135,7 +135,7 @@ export default function Career() {
                 {String(active + 1).padStart(2, "0")}
               </span>{" "}
               / {String(ROLES.length).padStart(2, "0")}
-              <span className="mx-2 text-sand/30">·</span>
+              <span className="mx-2 text-sand/60">·</span>
               <span className="text-sand/85">{role.org}</span>
             </p>
             <ol
@@ -280,7 +280,7 @@ export default function Career() {
               {String(mActive + 1).padStart(2, "0")}
             </span>{" "}
             / {String(ROLES.length).padStart(2, "0")}
-            <span className="text-sand/35">
+            <span className="text-sand/60">
               {mActive < ROLES.length - 1
                 ? " · scroll for more"
                 : " · last stop"}

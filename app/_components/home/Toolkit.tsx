@@ -44,7 +44,7 @@ export default function Toolkit() {
                 <span className="font-condensed text-2xl font-bold uppercase leading-none text-sand md:text-3xl">
                   {g.group}
                 </span>
-                <span className="eyebrow tabular-nums text-sand/35">
+                <span className="eyebrow tabular-nums text-sand/60">
                   {String(g.items.length).padStart(2, "0")}
                 </span>
               </dt>
@@ -68,7 +68,7 @@ export default function Toolkit() {
           <Reveal>
             <h3 className="eyebrow flex items-baseline gap-3 text-peach">
               Certifications
-              <span className="tabular-nums text-sand/35">
+              <span className="tabular-nums text-sand/60">
                 {String(CERTS.length).padStart(2, "0")}
               </span>
             </h3>
@@ -78,7 +78,7 @@ export default function Toolkit() {
                   key={c.issuer + c.name}
                   className="flex items-center gap-4 py-3.5"
                 >
-                  <span className="eyebrow w-[6.5rem] shrink-0 text-sand/45">
+                  <span className="eyebrow w-[6.5rem] shrink-0 text-sand/60">
                     {c.issuer}
                   </span>
                   <span className="text-sand/90">{c.name}</span>
