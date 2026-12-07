@@ -33,8 +33,8 @@ import {
   useMotionTemplate,
   useMotionValue,
   useReducedMotion,
-  useSpring,
   useTransform,
+  type MotionProps,
   type MotionValue,
 } from "framer-motion";
 import Link from "next/link";
@@ -43,44 +43,57 @@ import { useLenis } from "lenis/react";
 import SkyButton from "@/components/SkyButton";
 import { createSoundtrack, type Soundtrack } from "@/lib/soundtrack";
 
+// Bump when the hero files are replaced: same names, so without it browsers (and CSS masks) keep the old ones.
+const V = "?v=2";
+
 const IMAGES = {
-  sky: "/assets/hero/sky.jpg",
-  hero: "/assets/hero/hero.jpg",
-  heroMobile: "/assets/hero/hero-mobile.jpg",
+  sky: `/assets/hero/sky.jpg${V}`,
+  hero: `/assets/hero/hero.jpg${V}`,
+  heroMobile: `/assets/hero/hero-mobile.jpg${V}`,
 };
 
 // Optional media: each only shows/plays once the file exists in /public/assets/hero.
 const MEDIA = {
   // Living photo = the EMPTY beach moving (waves, lights, a gull; starts and ends on beach-plate.jpg, so it loops
   // seamlessly) with the real, still Arnold cut out of hero.jpg on top. His face can never drift or change.
-  loop: "/assets/hero/beach-loop.mp4",
-  loopMobile: "/assets/hero/beach-loop-mobile.mp4",
-  cutout: "/assets/hero/arnold-cutout.webp", // hero.jpg with a transparent background (same 2720x1536 frame)
-  cutoutMobile: "/assets/hero/arnold-cutout-mobile.webp", // hero-mobile.jpg, same idea (1536x2720 frame)
+  loop: `/assets/hero/beach-loop.mp4${V}`,
+  loopMobile: `/assets/hero/beach-loop-mobile.mp4${V}`,
+  cutout: `/assets/hero/arnold-cutout.webp${V}`, // hero.jpg with a transparent background (same 2720x1536 frame)
+  cutoutMobile: `/assets/hero/arnold-cutout-mobile.webp${V}`, // hero-mobile.jpg, same idea (1536x2720 frame)
 };
+// How much of the moving beach shows over the still photo, and how fast it moves: half-strength and a touch
+// slow, so the scene breathes rather than plays.
+const LOOP_MIX = 0.55;
+const LOOP_RATE = 0.75;
 // Living photo per framing: which files, when the gull passes (s into the loop) and where its shadow crosses the
 // face (% of the photo: x from -> to, y, and the shadow's radii).
 const LIVING = {
   landscape: {
     video: MEDIA.loop,
     cutout: MEDIA.cutout,
-    gull: [1.9, 2.9],
+    gull: [2.0, 3.0],
     x: [40, 62],
-    y: 22,
+    y: 28,
     r: "9% 22%",
   },
   portrait: {
     video: MEDIA.loopMobile,
     cutout: MEDIA.cutoutMobile,
-    gull: [1.9, 2.9],
+    gull: [1.7, 2.6],
     x: [34, 60],
-    y: 36,
+    y: 35,
     r: "17% 9%",
   },
 } as const;
 
 const LANDSCAPE = 2720 / 1536;
 const PORTRAIT = 1536 / 2720;
+// Phones: the full-length photo leaves him small, so the photo (beach, loop and cut-out alike) is pushed in
+// around the top of his head (28% down the frame): he fills more of the screen and his head stays under the name.
+const PORTRAIT_ZOOM: CSSProperties = {
+  transform: "scale(1.3)",
+  transformOrigin: "50% 28%",
+};
 
 const MIN_LOADING_MS = 2600; // loading screen stays at least this long
 const TILT_S = 2.2; // camera tilt
@@ -93,10 +106,9 @@ const SEAM_VH = 14; // sky and beach overlap and blend over this much height
 const START_ALT = 38; // "camera altitude" shown while loading, counts to 0 during the tilt
 
 type Phase = "loading" | "tilt" | "reveal";
-type Entry = "sound" | "silent";
-/** The visitor's "enter with sound / silently" answer. Module scope: it survives moving around the
- *  site (same page load, so the browser still counts the click) but is asked again after a reload. */
-let entryChoice: Entry | null = null;
+/** True once the visitor has turned the soundtrack on in this page load. Module scope: it survives
+ *  moving around the site (same page load, so the browser still counts the click). */
+let soundChosen = false;
 /** True once the intro has played in this page load: coming back to the home page (Go back, the
  *  logo) shows the hero as it ended instead of playing the whole intro again. */
 let introPlayed = false;
@@ -115,12 +127,6 @@ const NODES: [number, number][] = [
 ];
 const NODE_X0 = NODES[0][0];
 const NODE_SPAN = NODES[NODES.length - 1][0] - NODE_X0;
-
-const VANCOUVER_TIME = new Intl.DateTimeFormat("en-US", {
-  timeZone: "America/Vancouver",
-  hour: "numeric",
-  minute: "2-digit",
-});
 
 const MONO = "font-mono text-[10.5px] uppercase tracking-[0.2em]";
 const SHADOW: CSSProperties = { textShadow: "0 1px 12px rgba(3,6,14,.7)" };
@@ -457,29 +463,49 @@ function RisingLetter({
 /**
  * The last beat of the intro: his name kicks up out of the sea BEHIND him. The letters sit between
  * the beach and the cut-out, so his body breaks the name, like a magazine cover.
+ *
+ * `trace`: the same name again, IN FRONT of him, as a thin outline only. Where his body hides the
+ * solid letters, their outline is drawn over him, so the full name always reads.
  */
 function NameBehind({
   show,
   portrait,
   still,
   run,
+  trace = false,
 }: {
   show: boolean;
   portrait: boolean;
   still: boolean;
   run: number;
+  trace?: boolean;
 }) {
   const rows = portrait ? NAME_ROWS.portrait : NAME_ROWS.landscape;
   let n = 0;
-  if (!show) return null;
+  // phones: the name sits wholly above his head, so there is nothing for the outline to redraw
+  if (!show || (trace && portrait)) return null;
   return (
     <div
       aria-hidden
-      className="absolute inset-x-0 flex flex-col items-center font-condensed font-black uppercase leading-[0.82] text-[#f6eee8]"
+      className={`absolute inset-x-0 flex flex-col items-center font-condensed font-black uppercase leading-[0.82] ${trace ? "text-transparent" : "text-white"}`}
       style={{
-        top: portrait ? "19%" : "43%", // phones: above him, so his head breaks the second line
-        fontSize: portrait ? "25cqw" : "13.6cqw",
-        textShadow: "0 0 60px rgba(255,160,140,.25)",
+        // phones: the name ends just above the top of his head (28% down the photo, which the zoom keeps
+        // in place), so nothing crosses his face; desktop: across his chest, broken by his body
+        ...(portrait ? { bottom: "calc(72% + 2cqh)" } : { top: "43%" }),
+        // sized to the window (cqw = hero width), so the name never runs off the edges; on phones also
+        // capped by the height, so on short screens it still fits between the wordmark and his head
+        fontSize: portrait ? "min(22cqw, 10.5cqh)" : "12cqw",
+        ...(trace
+          ? {
+              WebkitTextStroke: "1.5px rgba(255,224,214,.8)",
+              filter: "drop-shadow(0 0 10px rgba(255,160,140,.35))",
+            }
+          : {
+              // phones: the same white and shade as the AKD wordmark above it
+              textShadow: portrait
+                ? "0 2px 22px rgba(3,6,14,.55)"
+                : "0 0 60px rgba(255,160,140,.25)",
+            }),
       }}
     >
       {rows.map((row) => (
@@ -499,6 +525,72 @@ function NameBehind({
         </span>
       ))}
     </div>
+  );
+}
+
+/** The two numbers a visitor should see first. (They used to sit further down, in the story.) */
+const STATS = [
+  { n: 5, suffix: "+", label: ["Years", "in data"] },
+  { n: 6, suffix: "", label: ["Certifi-", "cations"] },
+] as const;
+
+/** Counts up from 0 once it appears; with reduced motion it is simply the number. */
+function CountUp({ to, delay }: { to: number; delay: number }) {
+  const ref = useRef<HTMLSpanElement | null>(null);
+  const reduce = useReducedMotion() ?? false;
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || reduce) return;
+    el.textContent = "0";
+    const c = animate(0, to, {
+      duration: 1.1,
+      delay,
+      ease: [0.16, 1, 0.3, 1],
+      onUpdate: (v) => (el.textContent = String(Math.round(v))),
+    });
+    return () => c.stop();
+  }, [to, delay, reduce]);
+  return <span ref={ref}>{to}</span>;
+}
+
+/**
+ * No boxes: an editorial line under a short coral rule. Big condensed numbers that count up, their
+ * labels stacked beside them in mono, a hairline between the two.
+ */
+function HeroStats({
+  fade,
+  at,
+  className = "",
+}: {
+  fade: (
+    delay: number,
+    y?: number,
+  ) => Pick<MotionProps, "initial" | "animate" | "transition">;
+  at: number;
+  className?: string;
+}) {
+  return (
+    <motion.div className={className} {...fade(at, 10)}>
+      <span aria-hidden className="mb-4 block h-px w-10 bg-[#ffb7a6]" />
+      <dl className="flex items-stretch [text-shadow:0_2px_18px_rgba(7,11,20,.55)]">
+        {STATS.map(({ n, suffix, label }, i) => (
+          <div
+            key={label.join("")}
+            className={`flex items-end gap-3 ${i > 0 ? "ml-6 border-l border-white/20 pl-6" : ""}`}
+          >
+            <dt className={`${MONO} order-2 pb-[2px] leading-[1.5] text-white/70`}>
+              {label[0]}
+              <br />
+              {label[1]}
+            </dt>
+            <dd className="order-1 font-condensed text-[clamp(2.8rem,4.2cqw,4.2rem)] font-bold leading-[0.8] tabular-nums text-[#ffe0d6]">
+              <CountUp to={n} delay={at + 0.15 + i * 0.12} />
+              {suffix && <span className="text-[#ffb7a6]">{suffix}</span>}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </motion.div>
   );
 }
 
@@ -547,10 +639,8 @@ export default function HeroReveal() {
   const [portrait, setPortrait] = useState(false);
   const loadStartRef = useRef(0);
   const tiltStartRef = useRef(0);
-  const [entry, setEntry] = useState<Entry | null>(entryChoice);
   const [loaded, setLoaded] = useState(false);
   const [run] = useState(0); // key for the intro's animated pieces
-  const [time, setTime] = useState("");
   const [nameNonce, setNameNonce] = useState(0);
 
   const progress = useMotionValue(0); // 0..1, loading
@@ -563,13 +653,6 @@ export default function HeroReveal() {
     alt,
     (v) => `+${String(Math.round(v)).padStart(2, "0")}°`,
   );
-
-  useEffect(() => {
-    const tick = () => setTime(VANCOUVER_TIME.format(new Date()));
-    tick();
-    const t = window.setInterval(tick, 30_000);
-    return () => clearInterval(t);
-  }, []);
 
   useEffect(() => {
     const mq = window.matchMedia("(max-aspect-ratio: 4/5)");
@@ -624,8 +707,8 @@ export default function HeroReveal() {
   }, [run, reduce, progress, alt, skipIntro]);
 
   useEffect(() => {
-    if (phase === "loading" && loaded && entry) setPhase("tilt");
-  }, [phase, loaded, entry]);
+    if (phase === "loading" && loaded) setPhase("tilt");
+  }, [phase, loaded]);
 
   useEffect(() => {
     if (phase !== "tilt") return;
@@ -709,7 +792,7 @@ export default function HeroReveal() {
         const t = v.currentTime;
         const p = (t - GULL_FROM) / (GULL_TO - GULL_FROM);
         const on = p > 0 && p < 1;
-        s.style.opacity = on ? String(Math.sin(p * Math.PI) * 0.9) : "0";
+        s.style.opacity = on ? String(Math.sin(p * Math.PI) * 0.55) : "0";
         s.style.setProperty(
           "--sx",
           `${(living.x[0] + p * (living.x[1] - living.x[0])).toFixed(2)}%`,
@@ -723,8 +806,8 @@ export default function HeroReveal() {
 
   // ── Music: "Close To Me" by ECHOBEATS (Pixabay Content License), looped with no gap.
   // Its drop (lib/soundtrack.ts DROP_S) is lined up with the moment his name kicks up behind him.
-  // Browsers block sound until the visitor clicks, so the loader asks "enter with sound / silently"
-  // (the moon and the header toggle count as "with sound" too) and the tilt waits for the answer.
+  // The site starts silent and never asks: the Sound toggle (top right) and the moon turn it on, and
+  // that click is the one browsers need before any sound.
   const trackRef = useRef<Soundtrack | null>(null);
   const [soundOn, setSoundOn] = useState(false);
   const soundOnRef = useRef(false);
@@ -756,39 +839,26 @@ export default function HeroReveal() {
     void track.play(dropAt());
   }, [dropAt]);
 
-  /** The entry screen: with sound starts the music on this click (the one browsers insist on). */
-  const enter = useCallback(
-    (choice: Entry) => {
-      entryChoice = choice;
-      setEntry(choice);
-      userMutedRef.current = choice === "silent";
-      if (choice === "sound") startSound();
-    },
-    [startSound],
-  );
-
   const toggleSound = useCallback(() => {
     if (soundOnRef.current) {
       userMutedRef.current = true;
+      soundChosen = false;
       soundOnRef.current = false;
       trackRef.current?.pause();
       setSoundOn(false);
       return;
     }
-    if (!entryChoice) {
-      enter("sound");
-      return;
-    }
+    soundChosen = true;
     userMutedRef.current = false;
     startSound();
-  }, [startSound, enter]);
+  }, [startSound]);
 
   useEffect(() => {
     const track = createSoundtrack(SOUNDTRACK_SRC);
     trackRef.current = track;
     void track.load(); // fetch + decode now, so the first beat is instant
-    // Back on the home page after choosing "with sound": the earlier click still counts, so play
-    if (entryChoice === "sound" && !userMutedRef.current) startSound();
+    // Back on the home page after turning the sound on: the earlier click still counts, so play
+    if (soundChosen && !userMutedRef.current) startSound();
     return () => {
       track.dispose();
       if (trackRef.current === track) trackRef.current = null;
@@ -822,29 +892,14 @@ export default function HeroReveal() {
     },
   });
 
-  // ── Cursor depth: beach, name and Arnold drift at different rates with the mouse, plus a warm glow
-  // that follows it. Only once the moving beach is up (the still photo has him baked in).
-  const mx = useMotionValue(0);
-  const my = useMotionValue(0);
-  const sx = useSpring(mx, { stiffness: 60, damping: 18 });
-  const sy = useSpring(my, { stiffness: 60, damping: 18 });
-  const depth = loopReady && !reduce;
-  const bgX = useTransform(sx, (v) => (depth ? v * -10 : 0));
-  const bgY = useTransform(sy, (v) => (depth ? v * -6 : 0));
-  const nameX = useTransform(sx, (v) => (depth ? v * 14 : 0));
-  const nameY = useTransform(sy, (v) => (depth ? v * 6 : 0));
-  const manX = useTransform(sx, (v) => (depth ? v * 26 : 0));
-  const manY = useTransform(sy, (v) => (depth ? v * 12 : 0));
+  // ── A warm glow follows the mouse. The layers themselves stay put: the beach loop is half see-through
+  // over the still photo (him baked in), so drifting the cut-out apart from it showed two of him.
   const glowX = useMotionValue(-999);
   const glowY = useMotionValue(-999);
   const glow = useMotionTemplate`radial-gradient(420px circle at ${glowX}px ${glowY}px, rgba(255,170,140,.22), rgba(255,170,140,0) 70%)`;
   const onPointerMove = (e: React.PointerEvent<HTMLElement>) => {
-    // Nothing moves with the mouse until the intro has finished: mid-tilt the beach, name and
-    // Arnold are separate layers, and drifting them apart showed two of him.
     if (e.pointerType !== "mouse" || phase !== "reveal") return;
     const r = e.currentTarget.getBoundingClientRect();
-    mx.set(((e.clientX - r.left) / r.width) * 2 - 1);
-    my.set(((e.clientY - r.top) / r.height) * 2 - 1);
     glowX.set(e.clientX - r.left);
     glowY.set(e.clientY - r.top);
   };
@@ -853,18 +908,14 @@ export default function HeroReveal() {
     <div className="relative">
       <section
         ref={heroRef}
-        className="relative h-dvh w-full overflow-hidden bg-[#070b14] text-white"
+        className="relative h-dvh w-full overflow-clip bg-[#070b14] text-white"
         style={{
           containerType: "size",
           ["--pad" as string]: "clamp(20px, 3.2vw, 48px)",
         }}
         aria-label="Arnold Kevin Desouza"
         onPointerMove={onPointerMove}
-        onPointerLeave={() => {
-          mx.set(0);
-          my.set(0);
-          glowX.set(-999);
-        }}
+        onPointerLeave={() => glowX.set(-999)}
       >
         {/* Camera column: sky on top, beach below; slides up one screen for the tilt */}
         <motion.div
@@ -1014,19 +1065,22 @@ export default function HeroReveal() {
             }}
           >
             <Cover ratio={portrait ? PORTRAIT : LANDSCAPE}>
+              <div
+                className="absolute inset-0"
+                style={portrait ? PORTRAIT_ZOOM : undefined}
+              >
               <img
                 src={portrait ? IMAGES.heroMobile : IMAGES.hero}
-                alt="Arnold Kevin Desouza standing on a beach at dusk, in a black hoodie and tinted glasses"
+                alt="Arnold Kevin Desouza standing on a beach at dusk, in a linen shirt over a white tee"
                 className="absolute inset-0 h-full w-full"
               />
               {revealed && !reduce && (
                 <motion.div
                   key={`living-${run}-${portrait ? "p" : "l"}`}
                   aria-hidden
-                  className="absolute -inset-[2%]"
-                  style={{ x: bgX, y: bgY }}
+                  className="absolute inset-0"
                   initial={{ opacity: 0 }}
-                  animate={{ opacity: loopReady ? 1 : 0 }}
+                  animate={{ opacity: loopReady ? LOOP_MIX : 0 }}
                   transition={{ duration: 0.8, delay: SETTLE_S }}
                 >
                   <video
@@ -1037,12 +1091,16 @@ export default function HeroReveal() {
                     playsInline
                     autoPlay
                     preload="auto"
-                    onCanPlay={() => setLoopReady(true)}
+                    onCanPlay={(e) => {
+                      e.currentTarget.playbackRate = LOOP_RATE;
+                      setLoopReady(true);
+                    }}
                     onError={() => setLoopReady(false)}
                     className="absolute inset-0 h-full w-full object-cover"
                   />
                 </motion.div>
               )}
+              </div>
             </Cover>
           </div>
 
@@ -1050,7 +1108,6 @@ export default function HeroReveal() {
             {/* His name, kicking up behind him as the intro's last beat */}
             <motion.div
               className="absolute inset-0"
-              style={{ x: nameX, y: nameY }}
             >
               <NameBehind
                 show={revealed}
@@ -1063,7 +1120,7 @@ export default function HeroReveal() {
             <motion.div
               aria-hidden
               className="absolute inset-0"
-              style={{ x: manX, y: manY }}
+              style={portrait ? PORTRAIT_ZOOM : undefined}
             >
               <img
                 src={living.cutout}
@@ -1082,51 +1139,18 @@ export default function HeroReveal() {
                 }}
               />
             </motion.div>
-            {/* Caption pinned to the photo, the way a data point gets annotated (wide screens only) */}
-            {!portrait && revealed && (
-              <div aria-hidden className="absolute inset-0">
-                <svg
-                  viewBox="0 0 2720 1536"
-                  className="absolute inset-0 h-full w-full overflow-visible"
-                  fill="none"
-                >
-                  <motion.path
-                    d="M1764 566 L1900 452 H1952"
-                    stroke="rgba(255,255,255,.75)"
-                    strokeWidth="2.5"
-                    initial={{ pathLength: reduce ? 1 : 0 }}
-                    animate={{ pathLength: 1 }}
-                    transition={{
-                      duration: 0.9,
-                      ease: OUT,
-                      delay: reduce ? 0 : uiAt + 0.4,
-                    }}
-                  />
-                  <motion.circle
-                    cx="1764"
-                    cy="566"
-                    r="9"
-                    stroke="rgba(255,255,255,.85)"
-                    strokeWidth="2.5"
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    transition={{
-                      duration: 0.4,
-                      delay: reduce ? 0 : uiAt + 0.3,
-                    }}
-                  />
-                </svg>
-                <motion.p
-                  className={`${MONO} absolute left-[72.4%] top-[27.6%] leading-[1.7] text-white/90`}
-                  style={SHADOW}
-                  {...fade(uiAt + 0.9, 6)}
-                >
-                  <span className="text-[#ffb7a6]">Fig. 01</span>
-                  <br />
-                  Arnold, end of blue hour
-                </motion.p>
-              </div>
-            )}
+            {/* ...and the name's outline in front of him, so the letters he hides still read */}
+            <motion.div
+              className="pointer-events-none absolute inset-0"
+            >
+              <NameBehind
+                show={revealed}
+                portrait={portrait}
+                still={reduce || skipIntro}
+                run={run}
+                trace
+              />
+            </motion.div>
           </Cover>
           {/* warm light that follows the cursor */}
           <motion.div
@@ -1137,10 +1161,13 @@ export default function HeroReveal() {
         </motion.div>
 
         {/* Readability: a touch of shade under the logo, and behind the name once revealed */}
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[22%] bg-gradient-to-b from-[#04060c]/55 to-transparent"
-        />
+        {/* (not on phones: there the name sits up here, and the shade greyed it next to the wordmark) */}
+        {!portrait && (
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[22%] bg-gradient-to-b from-[#04060c]/55 to-transparent"
+          />
+        )}
         <div
           aria-hidden
           className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-[30%] bg-gradient-to-t from-[#04060c]/50 to-transparent"
@@ -1159,7 +1186,7 @@ export default function HeroReveal() {
           transition={{ duration: 1.2, delay: revealed && !reduce ? 0.3 : 0 }}
         />
 
-        {/* Top: the wordmark (plain markup, no fade: there from the very first frame, even before hydration) and Vancouver time. Corners only: the centre stays clear for his head. */}
+        {/* Top: the wordmark (plain markup, no fade: there from the very first frame, even before hydration) and the sound toggle. Corners only: the centre stays clear for his head. */}
         <header className="absolute inset-x-0 top-0 z-30 flex items-start justify-between px-[var(--pad)] pt-[clamp(16px,2.6vw,34px)]">
           <Link
             href="/"
@@ -1175,72 +1202,8 @@ export default function HeroReveal() {
           >
             {/* Sound toggle: a small rounded pill with animated bars while playing */}
             <SoundToggle on={soundOn} onToggle={toggleSound} />
-
-            <span>
-              <span className="max-[420px]:hidden">Vancouver </span>
-              <span suppressHydrationWarning className="tabular-nums">
-                {time}
-              </span>
-            </span>
           </div>
         </header>
-
-        {/* Entry: browsers only allow sound after a click, so the intro asks for one. The tilt waits for
-            the answer (and for the images), so the drop still lands on the name kick. */}
-        <AnimatePresence>
-          {phase === "loading" && !entry && (
-            <motion.div
-              key="entry"
-              role="group"
-              aria-label="How would you like to enter?"
-              className={`absolute z-30 flex flex-col gap-3 ${
-                portrait
-                  ? "inset-x-0 bottom-[18%] items-center px-5"
-                  : "bottom-[clamp(22px,5cqh,52px)] right-[var(--pad)] items-end"
-              }`}
-              initial={{ opacity: 0, y: reduce ? 0 : 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{
-                opacity: 0,
-                y: reduce ? 0 : -8,
-                transition: { duration: 0.35 },
-              }}
-              transition={{ duration: 0.8, delay: reduce ? 0 : 0.5, ease: OUT }}
-            >
-              <p className={`${MONO} text-white/70`} style={SHADOW}>
-                Best with sound · headphones on
-              </p>
-              <div className="flex flex-wrap justify-center gap-2.5">
-                <button
-                  type="button"
-                  data-sound-toggle
-                  autoFocus
-                  onClick={() => enter("sound")}
-                  className={`group inline-flex cursor-pointer items-center gap-2.5 rounded-full bg-gradient-to-r from-[#ffe0d6] via-[#ffb7a6] to-[#ff8f7e] px-5 py-3 text-sm font-medium text-[#05070f] shadow-[0_14px_40px_-12px_rgba(255,140,130,.85)] transition-transform hover:-translate-y-0.5 ${FOCUS}`}
-                >
-                  <span aria-hidden className="flex h-3 items-end gap-[2px]">
-                    {[0, 1, 2, 3].map((i) => (
-                      <span
-                        key={i}
-                        className="akd-eq w-[2px] rounded-full bg-current"
-                        style={{ animationDelay: `${i * 0.12}s` }}
-                      />
-                    ))}
-                  </span>
-                  Enter with sound
-                </button>
-                <button
-                  type="button"
-                  data-sound-toggle
-                  onClick={() => enter("silent")}
-                  className={`inline-flex cursor-pointer items-center rounded-full border border-white/25 bg-white/[0.06] px-5 py-3 text-sm text-white/85 backdrop-blur transition-colors hover:border-white/50 hover:text-white ${FOCUS}`}
-                >
-                  Enter silently
-                </button>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
 
         {/* Loading / tilt readout, bottom-left: the spot the name will take */}
         <AnimatePresence>
@@ -1264,9 +1227,7 @@ export default function HeroReveal() {
                 <span className="text-[#ffb7a6]">Alt </span>
                 <motion.span>{altText}</motion.span>
                 <span className="text-white/45"> · </span>
-                {phase === "loading" && loaded && !entry ? (
-                  <>Sky plotted · ready when you are</>
-                ) : phase === "loading" ? (
+                {phase === "loading" ? (
                   <>
                     Plotting the sky <motion.span>{percent}</motion.span>%
                   </>
@@ -1279,7 +1240,7 @@ export default function HeroReveal() {
         </AnimatePresence>
 
         {/* Reveal. The name is the big one behind him (that is the h1); the corners carry the rest:
-            bottom-left the facts, bottom-right the role and links, the scroll cue on his hoodie. */}
+            bottom-left the facts, bottom-right the role and links, the scroll cue on his shirt. */}
         <h1 className="sr-only">
           Arnold Kevin Desouza, Data Engineer + Analyst
         </h1>
@@ -1294,50 +1255,15 @@ export default function HeroReveal() {
               }`}
               exit={{ opacity: 0, transition: { duration: 0.3 } }}
             >
-              {/* bottom-left: where he is, what he does, since when (wide screens) */}
-              {!portrait && (
-                <div className="flex flex-col items-start gap-5">
-                  <motion.p
-                    className={`${MONO} inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.07] px-3 py-1 text-white/80 backdrop-blur`}
-                    {...fade(uiAt)}
-                  >
-                    <span
-                      aria-hidden
-                      className="h-1.5 w-1.5 rounded-full bg-[#ffb7a6] shadow-[0_0_10px_#ffb7a6]"
-                    />
-                    Vancouver, BC · 49.28° N
-                  </motion.p>
-                  <ul
-                    className={`${MONO} flex flex-col gap-3 text-white/85`}
-                    style={SHADOW}
-                  >
-                    {[
-                      ["Role", "Data Engineer + Analyst"],
-                      ["Now", "Analyst, Coulson Group"],
-                      ["Data", "Since 2021"],
-                    ].map(([k, v], i) => (
-                      <motion.li
-                        key={k}
-                        className="flex items-center gap-3"
-                        {...fade(uiAt + 0.12 + i * 0.1, 8)}
-                      >
-                        <span className="w-[4.5em] whitespace-nowrap text-[#ffb7a6]">
-                          {k}
-                        </span>
-                        <span aria-hidden className="h-px w-8 bg-white/30" />
-                        <span>{v}</span>
-                      </motion.li>
-                    ))}
-                  </ul>
-                </div>
-              )}
+              {/* bottom-left (phones: under the role): the two numbers people should see first */}
+              {!portrait && <HeroStats fade={fade} at={uiAt} />}
 
               {/* bottom-right (phones: the whole block): the role, one line, the links */}
               <div
                 className={
                   portrait
                     ? "flex flex-col items-center text-center"
-                    : "flex max-w-[min(28rem,32cqw)] flex-col items-end text-right"
+                    : "flex max-w-[min(30rem,34cqw)] flex-col items-end text-right"
                 }
               >
                 <motion.p
@@ -1359,20 +1285,22 @@ export default function HeroReveal() {
                   />
                 </motion.p>
                 <motion.p
-                  className="mt-3 text-[clamp(0.95rem,1.1cqw,1.05rem)] leading-relaxed text-white/75"
+                  className="mt-3 text-[clamp(0.95rem,1.1cqw,1.05rem)] leading-relaxed text-white/80"
                   style={SHADOW}
                   {...fade(uiAt + 0.3)}
                 >
                   Pipelines, forecasts and dashboards that finance teams
-                  actually use.
+                  actually use. Now at Coulson Group.
                 </motion.p>
                 <motion.div
-                  className={`mt-5 flex flex-wrap items-center gap-3 ${portrait ? "justify-center" : ""}`}
+                  className={`mt-5 flex flex-wrap items-center gap-3 ${portrait ? "justify-center" : "justify-end"}`}
                   {...fade(uiAt + 0.45)}
                 >
-                  <SkyButton href="#work">Explore my work</SkyButton>
-                  <SkyButton href="/resume" variant="moon">
-                    Resume
+                  <SkyButton href="#contact" size="lg">
+                    Contact me
+                  </SkyButton>
+                  <SkyButton href="#work" variant="moon" size="lg">
+                    See my work
                   </SkyButton>
                 </motion.div>
               </div>
@@ -1380,7 +1308,7 @@ export default function HeroReveal() {
           )}
         </AnimatePresence>
 
-        {/* Scroll cue, bottom centre (over his hoodie) */}
+        {/* Scroll cue, bottom centre (over his shirt) */}
         <AnimatePresence>
           {revealed && !portrait && (
             <motion.a

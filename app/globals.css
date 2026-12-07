@@ -161,3 +161,166 @@
     background: rgba(12, 16, 30, 0.88);
   }
 }
+
+/* Career: "keep scrolling" dots, dropping in turn */
+.akd-drop {
+  opacity: 0.25;
+  animation: akd-drop 1.4s ease-in-out infinite;
+}
+@keyframes akd-drop {
+  0%,
+  100% {
+    opacity: 0.2;
+    transform: translateY(-2px);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(2px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .akd-drop {
+    animation: none;
+    opacity: 0.6;
+  }
+}
+
+/* Work: an index and a stage (app/_components/home/Work). Everything that moves here is a transform
+   or an opacity; the loops stop when the section is off screen (data-live) and for reduced motion. */
+.work-highlight {
+  transition: transform 0.75s cubic-bezier(0.16, 1, 0.3, 1);
+  border-radius: 1rem;
+  border: 1px solid rgb(255 183 166 / 0.22);
+  background: linear-gradient(
+    100deg,
+    rgb(255 143 126 / 0.16),
+    rgb(255 183 166 / 0.05) 55%,
+    rgb(195 205 255 / 0.04)
+  );
+  will-change: transform;
+}
+.work-rowlight {
+  background: radial-gradient(
+    120% 90% at 0% 50%,
+    rgb(255 143 126 / 0.12),
+    transparent 70%
+  );
+}
+.work-progress {
+  animation: work-progress linear both;
+}
+@keyframes work-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+/* the stage's weather: two soft lights drifting behind the chart (gradients, no blur filter) */
+.work-glow {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 9999px;
+  will-change: transform;
+}
+.work-glow-a {
+  right: -30%;
+  bottom: -45%;
+  width: 95%;
+  aspect-ratio: 1;
+  background: radial-gradient(
+    closest-side,
+    rgb(255 143 126 / 0.3),
+    rgb(255 143 126 / 0.08) 55%,
+    transparent
+  );
+  animation: work-drift-a 17s ease-in-out infinite alternate;
+}
+.work-glow-b {
+  left: -35%;
+  top: -40%;
+  width: 85%;
+  aspect-ratio: 1;
+  background: radial-gradient(
+    closest-side,
+    rgb(195 205 255 / 0.16),
+    rgb(195 205 255 / 0.04) 55%,
+    transparent
+  );
+  animation: work-drift-b 23s ease-in-out infinite alternate;
+}
+@keyframes work-drift-a {
+  from {
+    transform: translate3d(6%, 4%, 0);
+  }
+  to {
+    transform: translate3d(-22%, -16%, 0);
+  }
+}
+@keyframes work-drift-b {
+  from {
+    transform: translate3d(-4%, -6%, 0);
+  }
+  to {
+    transform: translate3d(20%, 16%, 0);
+  }
+}
+.work-float {
+  animation: work-float 7s ease-in-out infinite alternate;
+}
+@keyframes work-float {
+  from {
+    transform: translate3d(0, -5px, 0);
+  }
+  to {
+    transform: translate3d(0, 5px, 0);
+  }
+}
+.work-pulse {
+  animation: twinkle 2.6s ease-in-out infinite;
+}
+.work-nudge {
+  animation: work-nudge 3.2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+@keyframes work-nudge {
+  0%,
+  70%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  80% {
+    transform: translate3d(5px, 0, 0);
+  }
+  90% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+/* the five outcomes share one cell; only the current one shows */
+.work-outcome {
+  opacity: 0;
+  transform: translate3d(0, 14px, 0);
+  transition:
+    opacity 0.35s ease,
+    transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.work-outcome[data-active="true"] {
+  opacity: 1;
+  transform: none;
+  transition-delay: 0.12s;
+}
+.work[data-live="false"] :is(.work-glow, .work-float, .work-pulse, .work-nudge, .work-progress) {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .work-highlight,
+  .work-outcome {
+    transition: none;
+  }
+  .work-glow,
+  .work-float,
+  .work-pulse,
+  .work-nudge {
+    animation: none;
+  }
+}
