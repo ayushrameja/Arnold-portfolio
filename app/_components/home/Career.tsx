@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   motion,
+  useMotionValue,
   useReducedMotion,
   useScroll,
   useTransform,
@@ -38,6 +39,7 @@ export default function Career() {
     offset: ["start 55%", "end 55%"],
   });
   const draw = useTransform(p, [0, 1], [0, 1]);
+  const fullyDrawn = useMotionValue(1); // reduced motion: line shown complete
   // the role crossing the middle of the screen is the current one
   const [active, setActive] = useState(0);
   useEffect(() => {
@@ -184,7 +186,7 @@ export default function Career() {
               stroke="url(#career-line)"
               strokeWidth={2}
               strokeLinecap="round"
-              style={{ pathLength: reduce ? 1 : draw }}
+              style={{ pathLength: reduce ? fullyDrawn : draw }}
             />
             <defs>
               <linearGradient id="career-line" x1="0" x2="1">
